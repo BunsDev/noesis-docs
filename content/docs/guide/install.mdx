@@ -1,0 +1,76 @@
+---
+title: Install
+description: Toolchain requirements, what the build produces, and how to confirm a working checkout.
+---
+
+Noesis is built from source in a private workspace. There is no published package and no installer: you build one checkout and run everything from it.
+
+## Requirements
+
+| Need | Version or detail |
+| --- | --- |
+| Operating system | macOS or Linux |
+| C toolchain | Xcode Command Line Tools on macOS, `build-essential` on Debian-based Linux |
+| Rust | Stable, with Cargo, rustfmt, and Clippy |
+| Node.js | 24.2 or later, with npm. Use a current Node 24 LTS patch. |
+| Network | Registry access for the first dependency install only |
+
+SQLite is compiled from the locked, bundled dependency, so you do not need a system SQLite to run Noesis. The `sqlite3` command-line tool is only used when you [upgrade a 0.1 ledger](/docs/reference/upgrading).
+
+Use the default Cargo target directory. The launcher and the SDK look for build output under `target/` in the checkout, so clear any `CARGO_TARGET_DIR` override before building.
+
+## Build
+
+```sh
+npm ci
+npm run build
+```
+
+`npm run build` runs four steps in order:
+
+| Step | Output |
+| --- | --- |
+| Build the workbench with Vite | `apps/workbench/dist/` with `index.html`, `app.js`, and `style.css` |
+| Build the Rust workspace in release mode | `target/release/noesis` |
+| Copy the Node-API addon | `packages/sdk/noesis.node` |
+| Compile the SDK types | `packages/sdk/dist/` |
+
+The addon belongs to the platform it was built on. Rebuild after changing operating system or CPU architecture.
+
+## Confirm the checkout
+
+```sh
+target/release/noesis check examples/patch.noe
+npm run demo -- --db :memory:
+```
+
+The first command parses the shipped patch program and prepares its WebAssembly module. The second records a pass, a failed fork, and a denial in a ledger that exists only for that process, and exits `0` only when all three outcomes match.
+
+## Ways to invoke the CLI
+
+| Form | Use it when |
+| --- | --- |
+| `target/release/noesis` | You are in the checkout root. The docs use this form in runnable examples. |
+| `node bin/noesis.js` | You want the 0.1 invocation. The launcher forwards arguments, signals, and exit codes to the release binary. |
+| `npm start` | You want the workbench. It runs `node bin/noesis.js studio`. |
+| `npm run demo` | You want the three demo decisions. It runs the CLI through Cargo. |
+
+The binary is not placed on your `PATH`. Wherever these pages say `noesis run` in prose, the runnable form is `target/release/noesis run`.
+
+## Commit hooks
+
+In a Git checkout, `npm ci` also enables a repository-local pre-commit hook that scans staged content for credentials and local ledgers. Commits need [Gitleaks](https://github.com/gitleaks/gitleaks) on your `PATH`. If you already have hooks configured, they are preserved and you chain the check yourself. See [Secret checks](/docs/reference/secrets).
+
+## Develop against a live workbench
+
+```sh
+npm run dev -- --port 4175
+```
+
+This builds the debug CLI, watches the workbench assets with Vite, and serves them through the Rust server on the printed loopback address. Reload the browser after a web change. Restart after a Rust change or a change to an embedded example. Stop with Ctrl+C.
+
+## Update or rebuild
+
+Pull the change, then run `npm ci` and `npm run build` again. A stale binary and fresh assets, or the reverse, are the usual cause of a workbench that will not load. See [Troubleshooting](/docs/reference/troubleshooting).
+
+Next: [record a first decision](/docs/guide/first-decision).

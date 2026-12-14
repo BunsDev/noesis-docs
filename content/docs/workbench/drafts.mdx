@@ -1,0 +1,70 @@
+---
+title: Drafts
+description: Edit a program and its evidence, read the live preview, fix errors, and open or save local files.
+---
+
+A draft is a program and a report held in the page. It is checked as you type, and nothing about it is stored until you [record a decision](/docs/workbench/decisions).
+
+## Program and Evidence
+
+The editor has two tabs.
+
+| Tab | Contents | Format |
+| --- | --- | --- |
+| **Program** | The Noesis source: inputs, beliefs, the proposal condition, the sandbox, checks, and a view. | `.noe` |
+| **Evidence** | The report for those inputs: a `revision` label and a `facts` object. | JSON |
+
+Both tabs show line numbers, and the editor highlights keywords, strings, numbers, and comments. The status bar under the editor shows the current line and the format of the tab you are on.
+
+Start from one of the three examples under **New draft**, then edit either tab. See [Programs](/docs/language/programs) and [Reports](/docs/language/reports) for what each may contain.
+
+## Live preview
+
+After you stop typing for a moment, the page sends the draft to the local server and shows the result in the inspector:
+
+- The banner reads **preview**, with either `Assessment proposed. No worker has run.` or `The rule abstains for these inputs.`
+- **Overview** shows the fields the program's view declares, the derived beliefs with their rules, and the declared checks marked `pending`.
+- **Trace** shows the eligibility result and the proposal, with the grant and execution rows still `pending`.
+
+The preview computes beliefs and eligibility. It does not run checks, and it writes nothing to the ledger. The status bar reads **Type check passed** when the draft is valid.
+
+## Fix errors
+
+When the program or the evidence is invalid, an alert appears under the editor with the diagnostic, the status bar reads **Check inputs**, and the decision buttons are disabled. The inspector asks you to correct the program or evidence.
+
+Select the alert to jump to the problem. The editor switches to the tab that owns the error and places the cursor at the reported line and column. The line number is also marked in the gutter.
+
+| You see | Cause |
+| --- | --- |
+| `5:11  Expected wasm, found host` | A source error, with a `line:column` position. |
+| `Evidence must be valid JSON.` | The Evidence tab does not parse as JSON. |
+| `Missing input total` | The facts do not supply every declared input. |
+
+The full list is in [Diagnostics](/docs/language/diagnostics).
+
+## Open and save files
+
+The two buttons at the right of the tab bar act on the tab you are on.
+
+| Button | Program tab | Evidence tab |
+| --- | --- | --- |
+| **Open file** | Replaces the program with a local `.noe` or `.txt` file. | Replaces the evidence with a local `.json` file. |
+| **Save file** | Downloads `program.noe`. | Downloads `evidence.json`. |
+
+Files larger than 32 KiB are refused with `Choose a file up to 32 KiB.` The file is read by the page and checked like typed text. No path is sent to the server.
+
+**Open file** is disabled while the tab is read only. **Save file** always works, so you can save the program or evidence of a saved run.
+
+## Drafts are transient
+
+A draft lives only in the page. Choosing another example, opening a saved run, or reloading the browser replaces it without a prompt. Use **Save file** on each tab before you switch if you want to keep your edits.
+
+## Read-only tabs
+
+The status bar shows **Read only** when a tab cannot be edited:
+
+- Both tabs of a saved run.
+- The Program tab of a fork. A fork keeps its parent's program and changes only the evidence.
+- Both tabs while a decision is being recorded.
+
+Next: [record a decision](/docs/workbench/decisions).

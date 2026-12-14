@@ -1,0 +1,118 @@
+---
+title: Getting started
+description: Build Noesis, record one decision, fork its evidence, verify the record, and recover when a step fails.
+---
+
+## What you get
+
+Noesis is a small typed language and a local workbench for inspecting decisions. You write a rule, supply a report, grant or withhold one assessment, and get a record you can replay. Then you change one fact and see exactly which beliefs and checks moved.
+
+One pass through this page is the whole first-decision journey: build the workspace, run the demo, open the workbench, repeat the loop from the CLI, and verify what was recorded. Everything runs on your machine. After the first dependency install, a normal decision needs no network.
+
+A pass describes the report you supplied. It cannot establish that a build occurred or that a source is trustworthy. [Scope and trust](/docs/guide/scope-and-trust) explains that boundary.
+
+## 1. Build
+
+You need macOS or Linux with a C toolchain, stable Rust with Cargo, and Node 24.2 or later with npm. [Install](/docs/guide/install) lists the details for each.
+
+From the root of a Noesis checkout:
+
+```sh
+npm ci
+npm run build
+```
+
+The build produces the workbench assets, the native `noesis` binary under `target/release`, and the Node SDK addon. Confirm the binary works before going further:
+
+```sh
+target/release/noesis check examples/patch.noe
+```
+
+```text
+Valid · Hekate · 3 checks · 0 Wasm imports
+```
+
+## 2. Run the demo
+
+```sh
+npm run demo
+```
+
+The demo records three decisions from the shipped patch example and exits successfully only when all three match: a pass, a failed fork, and a denied request.
+
+```text
+Patch review   /   Hekate   ·   r08   ·   PASSED
+Assess a patch against its test report
+Passed 12   |   Tests 12   |   Stable true   |   Clean true
+  complete = true    (total > 0 and passed == total)
+  stable = true    (flaky == 0)
+  proposal assess via rule   ·   grant yes   ·   Wasm started
+  ✓ Every test passed
+  ✓ No flaky tests
+  ✓ Clean build
+All declared checks passed.
+Attempt  5d12e341-aa63-4dc0-b77b-500ddd87f240
+```
+
+The other two blocks follow the same shape, ending in `FAILED` and `DENIED`. Your attempt IDs will differ.
+
+The demo writes to `.noesis/ledger.sqlite` under the directory you ran it from, the same ledger the workbench reads. To try it without keeping anything, run `npm run demo -- --db :memory:`.
+
+## 3. Open the workbench
+
+```sh
+npm start
+```
+
+```text
+Noesis workbench  http://127.0.0.1:4173
+```
+
+Open the printed address on the same machine and keep the terminal running. Press Ctrl+C there when you are done. If the port is busy, run `npm start -- --port 4175` and open the address it prints.
+
+The three demo decisions are already in **Run history**. Open one, then follow [First decision](/docs/guide/first-decision) to grant an assessment, fork its evidence, and record a denial yourself.
+
+## 4. Repeat the loop from the CLI
+
+The workbench and the CLI share one ledger and one runtime. This records a named attempt, then forks it with one fact changed.
+
+```sh
+target/release/noesis run examples/patch.noe --input examples/patch.json --allow-assess --id base
+target/release/noesis fork base --input examples/regression.json --allow-assess --id changed
+target/release/noesis compare base changed
+```
+
+`run` exits `0` for the pass. `fork` exits `1`, on purpose: the forked report fails two checks, and a failed assessment is exit code `1`. `compare` prints which facts, beliefs, and checks differ between the two.
+
+Leave out `--allow-assess` and the same request is recorded as `denied`, with exit code `2`. Nothing is assessed without a grant, and a fork never inherits one. See [Run and fork](/docs/cli/run) and [Exit codes](/docs/cli/exit-codes).
+
+## 5. Verify the record
+
+```sh
+target/release/noesis verify changed
+```
+
+```json
+{
+  "verified": true,
+  "status": "failed",
+  "id": "changed"
+}
+```
+
+`verified: true` with `status: failed` is the expected result. Verification checks that the record is internally consistent by replaying it: the digests match, and the recorded plan, module, and checks are what this program and report produce. A consistently recorded failure verifies. Verification is not a signature and says nothing about where the report came from. See [Verification](/docs/runtime/verification).
+
+## 6. Recover when a step fails
+
+Keep recovery narrow:
+
+- **The launcher says `Run npm run build first.`** The release binary is missing. Run `npm ci`, then `npm run build`, in the same checkout.
+- **The workbench address is in use.** Pass another port, or `--port 0` to let the system choose, and open the printed address. Use `127.0.0.1`, not `localhost`.
+- **A decision shows `unknown`.** Re-read the same attempt ID before doing anything else. Never start a second attempt to "fix" the first. See [Recovery](/docs/runtime/recovery).
+- **A command exits `64`.** The input, the record, or the environment was invalid, and no assessment was recorded. The message on standard error names the cause.
+
+The ordered list for every failure mode lives in [Troubleshooting](/docs/reference/troubleshooting).
+
+## 7. Next steps
+
+Once you have a verified record, choose a task in [Next steps](/docs/guide/next-steps). For the model behind the tool, read [Core concepts](/docs/guide/concepts) and [Architecture](/docs/guide/architecture).

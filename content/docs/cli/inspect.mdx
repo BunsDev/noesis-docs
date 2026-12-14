@@ -1,0 +1,136 @@
+---
+title: history, show, and compare
+description: List recent attempts, print or export one decision, and see what changed between two attempts.
+---
+
+These three commands only read the ledger. None of them starts a worker, calls a model, or changes a record. Pass `--db FILE` or set `NOESIS_DB` to read a ledger other than `.noesis/ledger.sqlite`.
+
+## List recent attempts
+
+`noesis history` prints the 50 newest attempts, newest first.
+
+```sh
+target/release/noesis history
+```
+
+```text
+ID                                    Familiar        Revision          Status
+nogrant                               Hekate          r09               denied
+changed                               Hekate          r09               failed
+base                                  Hekate          r08               passed
+7e80f27b-7c74-47d8-93b6-0a663558724a  Hekate          r08               denied
+```
+
+Older attempts are not listed, but they remain in the ledger and can be opened by ID. With `--json` each row also carries the parent, the view title, and the creation time:
+
+```json
+[
+  {
+    "id": "changed",
+    "parent": "base",
+    "title": "Patch review",
+    "familiar": "Hekate",
+    "revision": "r09",
+    "status": "failed",
+    "createdAt": "2026-12-14T07:30:09.511Z"
+  }
+]
+```
+
+An attempt whose receipt was never written is listed with the status `unknown`.
+
+## Show one attempt
+
+`noesis show ID` prints a saved decision in the same terminal view that [`run`](/docs/cli/run#read-the-result) prints.
+
+```sh
+target/release/noesis show base
+```
+
+```text
+Patch review   /   Hekate   ·   r08   ·   PASSED
+Assess a patch against its test report
+Passed 12   |   Tests 12   |   Stable true   |   Clean true
+  complete = true    (total > 0 and passed == total)
+  stable = true    (flaky == 0)
+  proposal assess via rule   ·   grant yes   ·   Wasm started
+  ✓ Every test passed
+  ✓ No flaky tests
+  ✓ Clean build
+All declared checks passed.
+Attempt  base
+```
+
+`show` always exits 0 for an attempt that exists, whatever its status. The assessment exit mapping belongs to `run` and `fork` only. An ID that is not in the ledger fails with `No such attempt` and exits 64.
+
+### Export a record
+
+`--json` prints the complete decision: the attempt, its receipt, and both digests. Redirect it to a file to get a portable record.
+
+```sh
+target/release/noesis show base --json > base.json
+target/release/noesis verify-file base.json
+```
+
+The top-level keys of an exported record, in order:
+
+| Keys | Contents |
+| --- | --- |
+| `id`, `key`, `parent`, `createdAt` | Attempt identity, the request key, the parent ID or `null`, and the creation time. |
+| `source` | The full program source. |
+| `engine`, `familiar`, `intent`, `sourceHash`, `evidenceHash` | The engine string `noesis/0.1`, program labels, and input digests. |
+| `evidence`, `beliefs`, `view`, `guard`, `rules` | The validated report, derived beliefs, displayed fields, the proposal condition, and the declared checks. |
+| `proposal`, `granted`, `sandbox` | The proposed action and its author, the grant, and the Wasm module identity. |
+| `receipt` | Status, reason, whether execution started, per-check results, and the finish time. |
+| `attemptHash`, `receiptHash` | SHA-256 digests that link the receipt to the attempt. |
+
+<Callout type="warn" title="Exports contain your evidence">
+
+An exported record holds the full source, every fact, and all derived values in plaintext. A matching digest shows that the record is consistent. It does not make the record safe to share. Key order is part of the digest, so transport the file without reformatting its objects.
+
+</Callout>
+
+The field types are listed in [SDK types](/docs/sdk/types), and the digest rules in [Records](/docs/runtime/records).
+
+## Compare two attempts
+
+`noesis compare ID ID` reports the differences between two saved attempts of the same program. The first ID is the baseline. Output is always JSON.
+
+```sh
+target/release/noesis compare base changed
+```
+
+```json
+{
+  "facts": [
+    { "name": "passed", "from": 12, "to": 11 },
+    { "name": "flaky", "from": 0, "to": 1 }
+  ],
+  "beliefs": [
+    { "name": "complete", "from": true, "to": false },
+    { "name": "stable", "from": true, "to": false }
+  ],
+  "revision": ["r08", "r09"],
+  "status": ["passed", "failed"],
+  "grant": [true, true],
+  "planner": ["rule", "rule"],
+  "proposal": ["assess", "assess"],
+  "checks": [
+    { "name": "Every test passed", "from": true, "to": false },
+    { "name": "No flaky tests", "from": true, "to": false }
+  ]
+}
+```
+
+The CLI prints each array on multiple lines. The sample above is condensed.
+
+| Field | Meaning |
+| --- | --- |
+| `facts` | Inputs whose values differ, with the old and new value. |
+| `beliefs` | Derived beliefs whose values differ. |
+| `checks` | Checks whose results differ, by label. A check that did not run on one side compares as `null`. |
+| `revision`, `status`, `grant`, `planner`, `proposal` | Always present as a `[first, second]` pair, changed or not. `planner` is who proposed (`rule` or `ollama:NAME`) and `proposal` is the action. |
+
+Unchanged facts, beliefs, and checks are omitted. The two attempts do not need to be parent and fork, but they must share the exact program source. Comparing attempts of different programs fails with `A comparison requires the same program` and exits 64.
+
+Next: confirm that a record is internally consistent with [`noesis verify`](/docs/cli/verify).

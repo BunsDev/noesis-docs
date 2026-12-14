@@ -1,0 +1,96 @@
+---
+title: Security
+description: What Noesis trusts, what it treats as untrusted input, what each surface refuses, and what it does not protect.
+---
+
+Noesis is a single-user development tool. Its boundary is narrow by design: it evaluates typed predicates over the data you give it, on your machine, and records what it did. This page states the whole boundary in one place.
+
+## What is trusted
+
+| Trusted | Why it matters |
+| --- | --- |
+| The host process | The `noesis` binary, or the Node process that loads the SDK, decides grants, evaluates rules, and runs the worker in-process |
+| The local user | Anyone who can run commands as you can grant assessments, read every record, and reach the workbench |
+| The database file | Records are plaintext, and a writer with file access can replace rows and recompute hashes |
+| The code that calls the SDK | The SDK is in-process and assumes a trusted caller. `begin` and `finish` are low-level host operations. |
+
+## What is untrusted input
+
+| Input | How it is handled |
+| --- | --- |
+| Program text | Parsed by a bounded grammar with fixed size, token, and nesting limits. It is never evaluated as JavaScript or loaded as code. |
+| Report JSON | Must contain exactly `revision` and `facts`, with facts that match the declared inputs by name and type |
+| Model output | Accepted only as a completed response whose JSON has exactly one key, `action`, with the value `assess` or `abstain` |
+
+None of these can carry authority. A grant is a boolean supplied by the host for one attempt. A name in the source, a field in the report, or a model response cannot grant an assessment, add an effect, or supply executable bytes. The only effect in the language is `assess`.
+
+## The sandbox boundary
+
+Granted checks run as generated WebAssembly with no imports, no memory, no start function, and a fuel budget. That bounds what the generated code can do. It is not an operating-system boundary: the interpreter runs inside the host process. See [Sandbox](/docs/runtime/sandbox).
+
+## What the workbench server refuses
+
+`noesis studio` binds to `127.0.0.1` only and prints its origin. Every request passes these gates in order.
+
+| Gate | Rule | Response on failure |
+| --- | --- | --- |
+| Host | The `Host` header must equal the printed `127.0.0.1:PORT` exactly. `localhost` is refused. | 403 `Use the printed loopback URL` |
+| Origin | If an `Origin` header is present, it must equal the printed origin | 403 `Use the printed loopback URL` |
+| Fetch context | If `Sec-Fetch-Site` is present, it must be `same-origin` or `none` | 403 `Use the printed loopback URL` |
+| Session | Every `/api` request must send the current session value in `X-Noesis` | 403 `Reload the local workbench` |
+| Writes | `POST` requests must carry an `Origin` header | 403 `Expected same-origin request` |
+| Content type | `POST` bodies must be `application/json` | 400 `Expected JSON` |
+| Size | Bodies are capped at 96 KiB | 400 `Request exceeds 96 KiB` |
+| Time | The body must arrive within ten seconds | 408 `Request timed out` |
+
+The session value is 48 hexadecimal characters generated at startup and embedded in the page's `noesis-session` meta tag. It changes on every restart.
+
+Every response, including errors, carries these headers:
+
+```text
+content-security-policy: default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'
+x-content-type-options: nosniff
+cache-control: no-store
+referrer-policy: no-referrer
+```
+
+The server exposes three static files and five API routes. It accepts no file paths, compiled modules, model endpoints, or tool requests. The run endpoint forwards only `id`, `source`, `evidence`, `parent`, and `granted` to the runtime, so a browser cannot supply a model proposal. See [Local API](/docs/api).
+
+<Callout type="error" title="Never expose the workbench">
+
+The session header is not authentication. Anyone who can reach the loopback port can load the page, read the session value, and act as you. Do not put the server behind a tunnel, a reverse proxy, or a shared port. Run it only on a trusted single-user machine.
+
+</Callout>
+
+## What the model adapter sends
+
+Model proposals are off unless you pass `--model NAME` to the CLI. When you do, the CLI posts the intent, the facts, and the eligibility result to `http://127.0.0.1:11434/api/generate`, whether or not you also granted the assessment.
+
+- The endpoint is fixed. No proxy is used and redirects are not followed.
+- The request times out after 30 seconds and the response is capped at 64 KiB.
+- Only the model's identity and its proposed action are recorded.
+
+What the local service does with the data is under its operator's control. Use synthetic facts until you have confirmed the service and model keep data local. See [Model proposals](/docs/optional/model-proposals).
+
+## Storage
+
+The ledger stores full program source, facts, identifiers, proposals, and results as plaintext JSON. Exported records contain the same.
+
+- The `.noesis` directory is created with mode `0700` when it does not exist.
+- Append-only triggers reject routine updates and deletes. They do not stop someone with write access to the file.
+- Hashes give consistency checks. They are not signatures and establish no provenance.
+
+Keep ledgers and exports in private directories and out of version control. The [pre-commit check](/docs/reference/secrets) blocks the common paths.
+
+## What Noesis does not provide
+
+- Accounts, roles, or multiuser authentication
+- Encryption of the ledger or of exports
+- Signatures, attestation, or any external proof of origin
+- A retention policy or a deletion command
+- Isolation of the host process from the rest of your machine
+- Any check that a report is true
+
+Extensions that add native code, repository execution, persistent grants, external effects, or multitenancy would need a new trust design. Nothing on this page covers them.
+
+Next: [Scope and trust](/docs/guide/scope-and-trust) for the same boundary from a first-time reader's side.

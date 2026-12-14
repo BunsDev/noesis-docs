@@ -1,0 +1,62 @@
+---
+title: Scope and trust
+description: What Noesis evaluates, the one effect it has, what it trusts, and what a passing record does not prove.
+---
+
+## What it evaluates
+
+Noesis evaluates typed predicates over a report you supply. The language has integers, booleans, comparisons, and boolean operators. It has no strings to compute with, no loops, no functions, no imports, and no way to reach a file, a network, or a clock.
+
+It evaluates the data you give it. If a report says twelve tests passed, Noesis records that the report said so. It never runs a repository's tests, attests to a build, publishes a result, or inspects how a model reached an answer.
+
+## The one effect
+
+The only action a program can propose is `assess`: run the declared checks over the bound facts. An assessment is pure. It reads scalar values and returns one boolean per check.
+
+| A program can | A program cannot |
+| --- | --- |
+| Declare typed inputs | Read anything that is not in the report |
+| Derive boolean beliefs | Grant itself permission |
+| Propose `assess` when a condition holds | Propose any other action |
+| Declare checks and a view | Supply code, modules, or paths |
+
+## Who is trusted
+
+| Trusted | Not trusted |
+| --- | --- |
+| The host process running Noesis | Program text |
+| The local user account | Report JSON |
+| The ledger file and its directory | Output from an optional model |
+| Code that embeds the SDK | Requests from another origin |
+
+Untrusted input stays on the text and JSON side of the parser. A program is parsed and type-checked in full before anything is planned. A report must match the declared inputs exactly. A model, when you opt into one, may answer only `assess` or `abstain`, and a malformed answer stops the run before any attempt is created.
+
+Trusted code is the only thing that can construct a grant. In the SDK that is whatever calls `run` with `granted: true`, so embed it only in code you trust.
+
+## What the sandbox bounds
+
+WebAssembly constrains the instruction set of the generated checks: no imports, no memory, no calls, and a fuel budget. It does not put an operating-system boundary around the host. The checks run inside the Rust host process, and inside Node when you use the SDK. Treat the sandbox as a limit on what a check can express, not as isolation for the machine.
+
+## What a record proves
+
+A decision record links its program, facts, proposal, grant, module, and results with SHA-256 digests, and `verify` replays the decision to confirm they agree.
+
+| A verified record shows | It does not show |
+| --- | --- |
+| The record is internally consistent | That the facts are true |
+| These facts and this rule produce these results | Where the report came from |
+| Whether a grant was recorded for this attempt | Who made the decision |
+| The module that ran had this identity | That the record was never replaced |
+
+Anyone with write access to the database or the application can replace data and recompute the digests. There is no signature, account system, or encrypted history.
+
+## Operating limits
+
+Noesis is a single-user development tool.
+
+- The workbench binds only to IPv4 loopback. Never expose it through a tunnel or a shared port.
+- The ledger stores full source, facts, identifiers, and results as plaintext. Keep it in a private directory, and use `--db :memory:` for throwaway work.
+- Exported records contain the same data. A matching digest does not make a record safe to share.
+- Attempt IDs deduplicate local requests. They make no exactly-once claim about model inference or anything upstream.
+
+[Security](/docs/reference/security) lists what each surface checks and refuses.

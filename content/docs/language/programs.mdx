@@ -1,0 +1,142 @@
+---
+title: Programs
+description: Every declaration in a Noesis program, in the order the parser requires.
+---
+
+A source file holds exactly one program. This page walks through each declaration using the shipped patch review example.
+
+```noe
+familiar Hekate {
+  intent "Assess a patch against its test report"
+  input total: int
+  input passed: int
+  input flaky: int
+  input clean: bool
+
+  belief complete = total > 0 and passed == total
+  belief stable = flaky == 0
+
+  propose assess when total > 0
+  sandbox wasm
+  check "Every test passed" = complete
+  check "No flaky tests" = stable
+  check "Clean build" = clean
+
+  view "Patch review" {
+    show passed "Passed"
+    show total "Tests"
+    show stable "Stable"
+    show clean "Clean"
+  }
+}
+```
+
+## Grammar
+
+```text
+program    = "familiar" name "{" "intent" string
+             input+ belief* "propose" "assess" "when" predicate
+             "sandbox" "wasm" check+ view "}" EOF
+input      = "input" name ":" ("bool" | "int")
+belief     = "belief" name "=" predicate
+check      = "check" string "=" predicate
+view       = "view" string "{" ("show" name string)+ "}"
+predicate  = expression
+expression = primary | "not" expression | expression operator expression
+primary    = name | integer | "true" | "false" | "(" expression ")"
+operator   = "and" | "or" | "==" | "!=" | "<" | ">" | "<=" | ">="
+```
+
+Precedence and typing resolve the ambiguity in `expression`. See [Expressions](/docs/language/expressions).
+
+## Lexical rules
+
+- Files are UTF-8. Spaces and tabs separate tokens. Line breaks have no meaning beyond ending a comment, and there are no statement terminators.
+- A `#` outside a quoted string starts a comment that runs to the end of the line.
+- CRLF line endings are accepted. They are normalized for parsing, while the source hash still covers the exact text you submitted.
+- Any other character, or a string that does not close on its own line, is rejected with `Unexpected character or unterminated string`.
+
+## Names
+
+A name starts with an ASCII letter and continues with ASCII letters, digits, or underscores, up to 48 characters. Names are case sensitive.
+
+These words are reserved and cannot be used as a name:
+
+```text
+familiar intent input int bool true false belief propose assess when
+sandbox wasm check view show not and or constructor prototype
+```
+
+The familiar name follows the same rule. It is a label recorded with each decision. It carries no authority and does not link to any identity outside the program.
+
+## Labels
+
+The intent, each check label, the view title, and each field label are JSON double-quoted strings, including JSON escapes. A label must:
+
+- contain visible text after trimming whitespace;
+- be at most 120 UTF-16 code units long;
+- contain no control characters, Unicode formatting characters, line separators, or paragraph separators.
+
+An unpaired surrogate escape such as `\ud800` is not a valid string and is rejected.
+
+## Declarations
+
+### familiar and intent
+
+`familiar Name {` opens the block and `intent "…"` must be its first declaration. Both are recorded verbatim in every plan and decision.
+
+### input
+
+```noe
+input total: int
+input clean: bool
+```
+
+Each input declares one fact that the report must supply, with type `int` or `bool`. A program needs at least one input and may declare up to 32. Declaration order matters: it fixes the order in which facts are bound, hashed, and passed to the compiled checks. See [Reports](/docs/language/reports).
+
+### belief
+
+```noe
+belief complete = total > 0 and passed == total
+```
+
+A belief names a boolean predicate. It may reference inputs and beliefs declared above it. A reference to a later belief is rejected as a forward reference, so beliefs cannot be recursive. Beliefs are optional, up to 32.
+
+Inputs and beliefs share one namespace. Declaring the same name twice in either form is an error.
+
+### propose assess when
+
+```noe
+propose assess when total > 0
+```
+
+The guard is a predicate evaluated after the beliefs. When it is true, the default planner proposes `assess`. When it is false, the attempt ends as `skipped` and no check runs. `assess` is the only effect the language can name.
+
+### sandbox wasm
+
+`sandbox wasm` is required and has no alternative. Any other word fails to parse.
+
+### check
+
+```noe
+check "Every test passed" = complete
+```
+
+Each check pairs a label with a predicate. A program needs at least one check and may declare up to 32. Labels must be distinct. Each check becomes one exported WebAssembly function, described in [Sandbox](/docs/runtime/sandbox).
+
+### view
+
+```noe
+view "Patch review" {
+  show passed "Passed"
+  show stable "Stable"
+}
+```
+
+The view names 1 to 12 inputs or beliefs to display, each with a label. A view cannot show the same name twice or reuse a field label. The view changes what surfaces display. It does not affect beliefs, the guard, or check results.
+
+## What a parsed program contains
+
+`noesis check` parses a program, prepares its module, and prints a summary. The SDK `parse` function returns the full typed tree: each predicate carries its typed expression, a token-spaced `rule` string, the `depends` list of names it references, and the one-based `line` where it starts.
+
+Next: [Expressions](/docs/language/expressions).

@@ -1,0 +1,81 @@
+---
+title: Architecture
+description: The Rust core, the surfaces built on it, and how a request travels between them.
+---
+
+## One core, four surfaces
+
+Rust owns every decision: parsing, type checking, planning, compilation, execution, canonical serialization, and the SQLite ledger. The CLI, the loopback HTTP server, the Node SDK, and the React workbench are surfaces over that one core. None of them re-implements a rule.
+
+| Layer | Lives in | Responsibility |
+| --- | --- | --- |
+| Core | `crates/core` | Language, compiler, runtime, and ledger |
+| CLI and server | `crates/cli` | Commands, the loopback HTTP server, and the optional model adapter |
+| Node binding | `crates/bindings` | A synchronous Node-API addon over the core |
+| SDK | `packages/sdk` | Typed functions and contracts that load the addon |
+| Workbench | `apps/workbench` | A React page that speaks only the loopback HTTP contract |
+
+## Repository layout
+
+<Files>
+  <Folder name="crates" defaultOpen>
+    <Folder name="core" defaultOpen>
+      <File name="language.rs" />
+      <File name="compiler.rs" />
+      <File name="runtime.rs" />
+      <File name="ledger.rs" />
+    </Folder>
+    <Folder name="cli" defaultOpen>
+      <File name="main.rs" />
+      <File name="server.rs" />
+      <File name="model.rs" />
+    </Folder>
+    <Folder name="bindings" />
+  </Folder>
+  <Folder name="packages">
+    <Folder name="sdk" />
+  </Folder>
+  <Folder name="apps">
+    <Folder name="workbench" />
+  </Folder>
+  <Folder name="examples" />
+  <Folder name="fixtures" />
+  <Folder name="tests" />
+  <File name="bin/noesis.js" />
+</Files>
+
+Source files sit under each crate's `src` directory. The tree above shortens those paths.
+
+## The core modules
+
+| Module | What it does |
+| --- | --- |
+| `language` | Lexes and parses a program with a Pratt parser, builds typed nodes, enforces the [limits](/docs/language/limits), and binds a report to the declared inputs. |
+| `compiler` | Emits one WebAssembly function per check with `wasm-encoder`, then validates and runs the module with `wasmi` under a fuel budget. |
+| `runtime` | Plans a run, resolves the proposal, applies the grant, dispatches the checks, and implements `verify` and `compare`. |
+| `ledger` | Opens the SQLite database, installs the append-only triggers, and computes canonical digests. |
+
+## How a request travels
+
+Every surface ends in the same `run` function in the core.
+
+| Surface | Path to the core |
+| --- | --- |
+| CLI | `noesis run` reads the files and calls the runtime in-process. |
+| Workbench | The page posts JSON to the loopback server, which calls the runtime and returns the record. |
+| SDK | A Node function serializes its arguments, calls the addon, and parses the result. The runtime executes inside the Node process. |
+| Launcher | `node bin/noesis.js` spawns the release binary and forwards arguments, signals, and the exit code. |
+
+Because the surfaces share one ledger format, a decision recorded in one is readable in the others. Run the demo from the CLI and the records appear in the workbench's history.
+
+## Two evaluators
+
+The runtime evaluates each check twice: once in the generated WebAssembly module, and once by walking the typed tree directly. A result only counts when the two agree. A mismatch, an execution error, or an incomplete result becomes `unknown`, never `passed`.
+
+Both evaluators consume the output of the same parser. Agreement can expose a compiler or execution discrepancy. It cannot expose a parsing mistake they share.
+
+## What stays compatible with 0.1
+
+Version 0.2 replaced the original JavaScript implementation with Rust, and kept its record format. The engine string in every record is still `noesis/0.1`, the emitted WebAssembly bytes match the original layout, and a 0.1 ledger opens without rewriting rows. See [Upgrading](/docs/reference/upgrading).
+
+Next: [Scope and trust](/docs/guide/scope-and-trust) states what this design does and does not protect.

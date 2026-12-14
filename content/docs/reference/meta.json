@@ -1,0 +1,7 @@
+{
+  "title": "Reference",
+  "description": "Security, recovery, and qualification",
+  "root": true,
+  "icon": "LuBookOpen",
+  "pages": ["---Operate---", "security", "troubleshooting", "secrets", "upgrading", "---Project---", "qualification", "glossary"]
+}

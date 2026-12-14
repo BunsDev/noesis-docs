@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "product": "Noesis",
+  "version": "0.2.0",
+  "scope": "Documentation for the Noesis language, native CLI, decision runtime, local workbench, Node SDK, and loopback HTTP API.",
+  "sourceRepo": "BunsDev/noesis",
+  "sections": [
+    {
+      "slug": "guide",
+      "title": "Guide",
+      "description": "Start with one recorded decision",
+      "searchDescription": "Build, first decision, concepts, architecture, and the trust boundary",
+      "stability": "stable",
+      "sourcePath": "README.md"
+    },
+    {
+      "slug": "language",
+      "title": "Language",
+      "description": "Grammar, types, and limits",
+      "searchDescription": "Declarations, expressions, reports, validation limits, and diagnostics",
+      "stability": "stable",
+      "sourcePath": "crates/core/src/language.rs"
+    },
+    {
+      "slug": "cli",
+      "title": "CLI Reference",
+      "description": "The native noesis command",
+      "searchDescription": "Commands, flags, ledger selection, output, and exit codes",
+      "stability": "stable",
+      "sourcePath": "crates/cli/src/main.rs"
+    },
+    {
+      "slug": "workbench",
+      "title": "Workbench",
+      "description": "The local decision inspector",
+      "searchDescription": "Drafts, grants, denials, forks, traces, comparisons, and history",
+      "stability": "stable",
+      "sourcePath": "apps/workbench/src"
+    },
+    {
+      "slug": "runtime",
+      "title": "Runtime",
+      "description": "Decisions, sandbox, and ledger",
+      "searchDescription": "The decision path, statuses, Wasm checks, SQLite ledger, replay, and recovery",
+      "stability": "stable",
+      "sourcePath": "crates/core/src/runtime.rs"
+    },
+    {
+      "slug": "sdk",
+      "title": "Node SDK",
+      "description": "Embed decisions in Node",
+      "searchDescription": "Synchronous functions, the Ledger class, and shared contract types",
+      "stability": "stable",
+      "sourcePath": "packages/sdk/src"
+    },
+    {
+      "slug": "api",
+      "title": "Local API",
+      "description": "The loopback HTTP contract",
+      "searchDescription": "Session header, endpoints, payloads, and error responses",
+      "stability": "stable",
+      "sourcePath": "crates/cli/src/server.rs"
+    },
+    {
+      "slug": "reference",
+      "title": "Reference",
+      "description": "Security, recovery, and qualification",
+      "searchDescription": "Trust boundary, troubleshooting, secret checks, upgrading, and test evidence",
+      "stability": "stable",
+      "sourcePath": "docs"
+    },
+    {
+      "slug": "optional",
+      "title": "Optional",
+      "description": "Opt-in surfaces outside the default path",
+      "searchDescription": "Local model proposals and the container recipe",
+      "stability": "preview",
+      "sourcePath": "crates/cli/src/model.rs"
+    }
+  ]
+}

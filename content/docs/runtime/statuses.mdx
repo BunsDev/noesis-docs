@@ -1,0 +1,74 @@
+---
+title: Statuses
+description: The six outcomes a receipt can carry, what causes each, and what you can do next.
+---
+
+Every decision ends with one status in its receipt. The status describes what the runtime did with the supplied report. It says nothing about whether the report is true.
+
+## The six statuses
+
+| Status | Cause | Worker | `noesis run` exit | Can be forked |
+| --- | --- | --- | --- | --- |
+| `passed` | Granted, executed, and every check returned true | Started | 0 | Yes |
+| `failed` | Granted, executed, and at least one check returned false | Started | 1 | Yes |
+| `denied` | The proposal was `assess` and the host did not grant it | Not started | 2 | Yes |
+| `skipped` | The proposal condition was false, or a model abstained | Not started | 2 | Yes |
+| `blocked` | The module could not be prepared | Not started | 2 | Yes |
+| `unknown` | The result could not be verified, or no receipt exists yet | Started or unconfirmed | 3 | No |
+
+Only `run` and `fork` map the status to an exit code. See [Exit codes](/docs/cli/exit-codes).
+
+## Decision order
+
+The runtime tests the conditions in a fixed order and stops at the first that applies:
+
+1. The proposal condition is false: `skipped`.
+2. The proposal is `abstain`: `skipped`.
+3. The grant is absent: `denied`.
+4. Preparation of the WebAssembly module fails: `blocked`.
+5. Otherwise the checks execute and the result is `passed`, `failed`, or `unknown`.
+
+A false condition wins over a grant. Running the patch example with `total` set to 0 and `--allow-assess` records `skipped`, not `passed`:
+
+```text
+Patch review   /   Hekate   ·   empty   ·   SKIPPED
+Assess a patch against its test report
+Passed 0   |   Tests 0   |   Stable true   |   Clean true
+  complete = false    (total > 0 and passed == total)
+  stable = true    (flaky == 0)
+  proposal abstain via rule   ·   grant yes   ·   Wasm idle
+The program condition is false.
+Attempt  empty
+```
+
+## Reasons and the started flag
+
+Each receipt carries a fixed reason string and a `started` value. `started` is `true` when a worker was prepared and invoked, `false` when the decision ended before execution, and `null` when no receipt exists.
+
+| Status | `reason` | `started` | `checks` |
+| --- | --- | --- | --- |
+| `passed` | `All declared checks passed.` | `true` | One entry per check |
+| `failed` | `N of M checks failed.` with the real counts | `true` | One entry per check |
+| `denied` | `The host did not grant assess for this attempt.` | `false` | Empty |
+| `skipped` | `The program condition is false.` | `false` | Empty |
+| `skipped` | `The model abstained.` | `false` | Empty |
+| `blocked` | `WebAssembly isolation is unavailable. No fallback was used.` | `false` | Empty |
+| `unknown` | `Worker completion could not be verified. No automatic retry.` | `true` | Empty |
+| `unknown` | `No final receipt. Check the original attempt before starting another.` | `null` | Empty |
+
+The CLI prints `started` on the proposal line as `Wasm started`, `Wasm idle`, or `Wasm unconfirmed`.
+
+## Two kinds of unknown
+
+`unknown` covers two different situations.
+
+- **A written unknown receipt.** The worker ran, and its result was an error, a vector of the wrong length, a non-boolean value, or a vector that disagreed with the host evaluator. The receipt exists and is final.
+- **A missing receipt.** The attempt was reserved and no receipt has been committed. Readers synthesize the `No final receipt` value. Either the owner is still executing, or the process stopped between the two writes.
+
+Neither kind can be forked, and neither is retried. [Recovery](/docs/runtime/recovery) covers what to do with each.
+
+## Blocked records
+
+A `blocked` receipt records that preparation failed. It does not record whether compilation, validation, or instantiation was the step that failed, so a historical blocked record cannot tell you which.
+
+Next: [Sandbox](/docs/runtime/sandbox) for what the worker is allowed to execute.

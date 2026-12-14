@@ -1,0 +1,116 @@
+---
+title: Ledger
+description: The SDK class that opens a SQLite ledger, records decisions, and reads them back.
+---
+
+`Ledger` wraps one open SQLite connection to an append-only store of attempts and receipts. It is the same ledger the CLI and workbench use, so a file written by one surface can be read by the others.
+
+```ts
+import { Ledger } from "noesis-local"
+
+const db = new Ledger(".noesis/ledger.sqlite")
+try {
+  console.log(db.list(10))
+} finally {
+  db.close()
+}
+```
+
+## Opening a ledger
+
+```ts
+new Ledger(path?: string)
+```
+
+The path is resolved in this order:
+
+1. The `path` argument, when you pass one.
+2. The `NOESIS_DB` environment variable, when it is set and not empty.
+3. `.noesis/ledger.sqlite`, relative to the process working directory.
+
+The special path `:memory:` opens a private in-memory database that disappears when the ledger is closed. Each `new Ledger(":memory:")` is a separate database.
+
+For a file path, the parent directory is created if needed with owner-only permissions. Opening then:
+
+- sets a three-second busy timeout, enables foreign keys, and uses `FULL` synchronous writes;
+- creates the two tables in an empty database, or checks that an existing one has exactly the expected tables;
+- installs any missing append-only triggers and stamps schema version 1.
+
+The constructor throws a `storage` diagnostic if the file cannot be opened, and a `validation` diagnostic with `Unsupported ledger schema` or `Unexpected ledger tables` if the database is not a Noesis ledger this version understands. Opening a 0.1.0 ledger upgrades its structure in place without rewriting rows. Work on a copy. See [Upgrading](/docs/reference/upgrading).
+
+## Methods
+
+| Method | Returns | Purpose |
+| --- | --- | --- |
+| `run(request)` | `Decision` | Record an attempt and execute it when eligible and granted. |
+| `get(id)` | `Decision` or `null` | Read one decision by ID. |
+| `list(limit?)` | `HistoryRow[]` | Read the newest summaries. |
+| `close()` | nothing | Release the connection. |
+| `begin(attempt)` | `boolean` | Trusted host operation. Insert a reservation. |
+| `finish(attempt, receipt)` | nothing | Trusted host operation. Insert a receipt. |
+
+### run
+
+```ts
+db.run(request: Request): Decision
+```
+
+Identical to the exported [`run(db, request)`](/docs/sdk/functions#run). Use it for all normal writes.
+
+### get
+
+```ts
+db.get(id: string): Decision | null
+```
+
+Returns the full decision, including `receipt`, `attemptHash`, and `receiptHash`, or `null` when no attempt has that ID. Both stored bodies are checked against their digests on every read. A mismatch throws `Attempt integrity check failed` or `Receipt integrity check failed`.
+
+An attempt that was reserved but has no receipt yet is returned with a placeholder receipt whose status is `unknown`, `started` is `null`, and `receiptHash` is `null`. See [Recovery](/docs/runtime/recovery).
+
+An ID that breaks the identifier rules throws `Invalid attempt ID`.
+
+### list
+
+```ts
+db.list(limit = 50): HistoryRow[]
+```
+
+Returns up to `limit` rows, newest first. Each row has `id`, `parent`, `title`, `familiar`, `revision`, `status`, and `createdAt`. The limit must be a whole number from 1 through 100. Anything else throws `Invalid history limit`.
+
+Older attempts stay in the ledger and remain readable by ID with `get`.
+
+### close
+
+```ts
+db.close(): void
+```
+
+Closes the connection. Calling `close()` again is harmless. Any other method on a closed ledger throws a plain `Error` with the message `Ledger closed`.
+
+## Trusted host operations
+
+```ts
+db.begin(attempt: Attempt): boolean
+db.finish(attempt: Attempt, receipt: Receipt): void
+```
+
+`run` writes each decision in two separate steps: it reserves the attempt, executes, and then stores the receipt. `begin` and `finish` expose those two inserts directly.
+
+- `begin` inserts the attempt body exactly as given. It returns `true` when the row was created and `false` when the ID already exists.
+- `finish` inserts the receipt for an existing attempt and links its digest to the attempt digest.
+
+Neither method plans, checks a grant, compiles, or executes anything. They store what you hand them. A record they produce only verifies if its contents are what `run` would have written.
+
+<Callout type="warn" title="Use run for normal writes">
+
+`begin` and `finish` exist for hosts and tests that need to reproduce specific ledger states, such as a reservation with no receipt. Application code should call `run`.
+
+</Callout>
+
+The tables reject `UPDATE` and `DELETE` through triggers, so a stored attempt or receipt cannot be changed or removed through this class. Someone with write access to the file can still replace data outside the application. See [Ledger](/docs/runtime/ledger).
+
+## Sharing a file
+
+Several processes can open the same ledger file. A second caller that runs the same ID while the first is still executing receives the reserved attempt with an `unknown` placeholder receipt instead of running the checks again. Read the ID again once the owner has finished.
+
+Next: [Types](/docs/sdk/types).

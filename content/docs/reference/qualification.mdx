@@ -1,0 +1,132 @@
+---
+title: Qualification
+description: The checks that ship with Noesis, what each one covers, how CI runs them, and what the recorded local evidence does and does not show.
+---
+
+Noesis 0.2 is qualified against the 39 behaviors tested by the original 0.1.0 suite, plus tests for the parts that are new. This page lists the commands, what they exercise, and the evidence recorded when the rewrite was accepted. For the current state of any branch, run the checks on that exact revision.
+
+## Commands
+
+Run everything from the checkout root after `npm ci`.
+
+| Command | What it runs | Needs |
+| --- | --- | --- |
+| `npm run check` | `noesis check` on the patch example, then strict TypeScript for the SDK and the rest of the workspace | Rust, Node |
+| `npm test` | Builds the workbench assets and the debug binary and addon, runs `check`, the Rust tests, and the Node integration tests | Rust, Node |
+| `npm run lint` | Biome with warnings as errors, `cargo fmt --check`, and Clippy with warnings denied | Rust, Node |
+| `npm run build` | Release assets, release binary, release addon, and the compiled SDK | Rust, Node |
+| `npm run e2e` | Playwright browser tests against the release binary | A release build, Chromium |
+| `npm run verify` | `test`, `lint`, `build`, then `e2e` | All of the above |
+| `npm run test:hooks` | Pre-commit hook tests in disposable repositories | Gitleaks |
+| `npm run secrets:check` | The staged-index secret scan | Gitleaks |
+| `npm run reference` | Checks the 0.1.0 archive and runs its original 39 tests | The external archive |
+| `npm run differential` | Generated programs and cross-version ledger checks against 0.1.0 | The external archive, a build |
+| `npm run benchmark` | Comparative timings against 0.1.0 | The external archive, a release build |
+
+Before a change is ready, `npm run verify` is the one command to run.
+
+## What each suite covers
+
+### Rust tests
+
+`cargo test --workspace` runs 12 test functions in the core and CLI crates.
+
+| Module | Coverage |
+| --- | --- |
+| `language` | Parsing every archived 0.1 program into the same typed tree, and binding its evidence unchanged |
+| `compiler` | Worker and host evaluator agreement for every comparison operator across integer boundaries, a property test over generated operands, and the nesting, label, source-size, and token limits |
+| `ledger` | Canonical JSON against captured `JSON.stringify` vectors, and refusal of a future schema version without writing |
+| `runtime` | Verification of every archived 0.1 record. No worker for denied or skipped decisions. Blocked preparation. Rejected worker results becoming `unknown`. Two connections racing on one ID. A receipt write that fails. |
+| `model` | The exact request sent to the local service, and rejection of malformed, oversized, or over-reaching responses |
+
+### Node integration tests
+
+`node --test tests/integration/*.test.ts` drives the built SDK and a real `noesis` process.
+
+| File | Coverage |
+| --- | --- |
+| `sdk.test.ts` | Golden plans, each compiler rejection case, size and declaration limits, closed reports and numeric normalization, real modules and operator precedence, fork isolation, grant gates, idempotency, tampering, append-only triggers, model authority, and the continuity example |
+| `surfaces.test.ts` | The loopback HTTP contract including the origin, session, content-type, and size boundaries, and the native CLI with its exit codes and ledger selection |
+| `contracts.test.ts` | Live responses from a running server type-checked against the published TypeScript contracts |
+
+### Browser tests
+
+`npm run e2e` runs three Playwright tests in Chromium with one worker. The full workbench scenario runs at two viewport widths, 1440 and 390 pixels, so four scenarios execute.
+
+- The complete workflow: draft, source and evidence errors, file open and save, a granted run, the trace, JSON export that verifies, a fork with a changed report, the comparison table, reload, a recorded denial, history search, and a recorded abstention. It also asserts no horizontal overflow and no page errors.
+- A lost HTTP response: the run completes on the server, the response is dropped, and the workbench recovers from history without dispatching twice.
+- Unresolved history: a pending attempt stays `unknown` and cannot be forked, and a fork of a historical model decision goes back to a rule proposal.
+
+Install the matching browser once:
+
+```sh
+npx playwright install chromium
+```
+
+On Linux add `--with-deps`. Screenshots are written under `test-results`.
+
+### Hook tests
+
+`npm run test:hooks` is described in [Secret checks](/docs/reference/secrets#test-the-hook).
+
+## The external archive
+
+`reference`, `differential`, and `benchmark` compare against the original `Noesis-0.1.0.zip`, which is intentionally not in the repository. Set `NOESIS_ARCHIVE` to its path or place it at `~/Downloads/Noesis-0.1.0.zip`, with `unzip` available. The harness refuses an archive whose SHA-256 is not:
+
+```text
+cf43686502c9fa50ac0c10b82d7348709c787c7a50644661ef6b039881116c9d
+```
+
+`npm test` and CI do not need the archive. They use committed synthetic fixtures under `fixtures/`.
+
+## Continuous integration
+
+The workflow in `.github/workflows/ci.yml` runs on every push and pull request, on `ubuntu-latest` and `macos-latest`, with read-only repository permissions.
+
+1. Check out the repository without persisting credentials and set up Node 24.
+2. On Linux only: download Gitleaks 8.30.1, verify its checksum, then run `npm run secrets:check` and `npm run test:hooks`.
+3. Install stable Rust with rustfmt and Clippy.
+4. `npm ci`
+5. `npx playwright install --with-deps chromium`
+6. `npm run verify`
+7. `npm run demo -- --db :memory:`
+
+CI needs no private archive, model, or hosted service.
+
+## Recorded local evidence
+
+The repository's qualification notes record one local acceptance run. Treat it as evidence about that run on that machine, not as a guarantee about yours.
+
+- **Environment.** macOS on arm64, Node 24.22.0.
+- **Result.** `npm ci` and `npm run build` passed in a fresh directory. `npm run verify` passed 12 Rust tests, 27 Node tests, and four Chromium scenarios, with Biome, rustfmt, Clippy, and strict TypeScript clean.
+- **Reference.** The original suite passed 39 of 39 on the same Node version.
+- **Differential.** Eight archived records, a pending reservation, ordered history, full plans, unchanged IDs, and exact emitted module bytes matched. Each implementation verified the other's records across 120 generated assessments, and all 12 diagnostic strings matched.
+
+### Benchmark, one local measurement
+
+`npm run benchmark` reported these medians on that machine, in milliseconds per operation over 21 alternating batches using the patch example. The notes state that the machine was shared and under fluctuating load.
+
+| Operation | 0.1.0 wall | 0.2 wall | 0.1.0 CPU | 0.2 CPU |
+| --- | ---: | ---: | ---: | ---: |
+| Parse and compile through the SDK | 0.0502 | 0.0541 | 0.0305 | 0.0390 |
+| Run | 0.3953 | 0.1748 | 0.1850 | 0.1360 |
+| Verify | 0.0987 | 0.1511 | 0.0610 | 0.0790 |
+| History, 50 rows | 2.3595 | 2.5680 | 1.0849 | 0.8726 |
+| CLI startup plus `check` | 82.1484 | 8.4725 | not measured | not measured |
+
+<Callout type="warn" title="Read these numbers narrowly">
+
+This is a single run on one machine. Elapsed times varied between runs, and the notes record an earlier history result of 1.93 against 1.94 ms. Verification and SDK compilation were slower in 0.2 in this measurement. Run the benchmark on your own hardware, with a release build, before drawing any conclusion.
+
+</Callout>
+
+## Outside qualification
+
+The same notes state what was not covered:
+
+- **Docker execution.** The Dockerfile is provided, and building or running the image was not part of the qualification. See [Container](/docs/optional/container).
+- **Human acceptance.** No human acceptance review was part of it.
+
+Separately, 0.2 targets macOS and Linux, and CI runs only those two. Windows is not tested.
+
+Next: [Glossary](/docs/reference/glossary).

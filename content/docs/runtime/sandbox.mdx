@@ -1,0 +1,87 @@
+---
+title: Sandbox
+description: What the compiler emits, how the interpreter validates and bounds it, and what WebAssembly does not isolate.
+---
+
+`sandbox wasm` is the only backend in the language. For a granted assessment the host compiles the checks to a WebAssembly module, validates it, and runs it in an in-process interpreter. No bytes from a report, a model, or a caller are ever loaded as code.
+
+## What the compiler emits
+
+The compiler in `crates/core/src/compiler.rs` uses `wasm-encoder` to write four standard sections and nothing else.
+
+| Section | Contents |
+| --- | --- |
+| Type | One shared signature: one `i32` parameter per input and per belief, one `i32` result |
+| Function | One entry per check, all using that signature |
+| Export | `check0`, `check1`, and so on, one per check |
+| Code | One straight-line body per check |
+
+With the language limits of 32 inputs, 32 beliefs, and 32 checks, a module has at most 64 parameters and exports `check0` through `check31`. Parameters are passed in declaration order: inputs first, then beliefs. Booleans are `0` and `1`.
+
+A check body contains only these instructions:
+
+| Source | Instruction |
+| --- | --- |
+| Integer or boolean literal | `i32.const` |
+| Reference to an input or belief | `local.get` |
+| `not` | `i32.eqz` |
+| `and`, `or` | `i32.and`, `i32.or` |
+| `==`, `!=` | `i32.eq`, `i32.ne` |
+| `<`, `>`, `<=`, `>=` | `i32.lt_s`, `i32.gt_s`, `i32.le_s`, `i32.ge_s` |
+| End of body | `end` |
+
+There is no memory, table, global, import, start function, call, branch, or loop. Emission is total for any tree the parser produces, and the byte layout matches the 0.1 emitter, so module hashes recorded by 0.1 still verify.
+
+## Preparation
+
+`Worker::prepare` runs before the attempt is reserved.
+
+1. Compile the program to bytes.
+2. Validate the bytes with `wasmi`, with fuel metering enabled.
+3. Refuse any module that declares an import.
+4. Create a store and give it a fuel budget of 100,000 for the prepared instance.
+5. Instantiate with an empty linker and refuse a start function.
+
+Any failure makes the attempt `blocked`. On success the record's `sandbox` object is filled in:
+
+```json
+"sandbox": {
+  "backend": "wasm",
+  "moduleHash": "c779917614d3fd81247cae3efe4fe074c532a8f962138aec0855b645b20b5141",
+  "imports": 0
+}
+```
+
+`moduleHash` is the SHA-256 of the emitted bytes. For a decision that never prepared a worker, `moduleHash` and `imports` are `null`.
+
+## Execution
+
+The worker calls each exported function once with the bound values and accepts only `0` or `1` as a result. A missing export, a trap, exhausted fuel, or any other value is an execution error. The host then compares the vector with its own evaluation of the same checks. Any error or disagreement produces `unknown`. It can never produce `passed`.
+
+The source limits apply before execution: a predicate has at most 128 tokens and a nesting depth of 32, so check bodies are small and finite. See [Limits](/docs/language/limits).
+
+## Check a program without running it
+
+`noesis check` parses a program and prepares its worker without a report, a grant, or a ledger.
+
+```sh
+target/release/noesis check examples/patch.noe
+```
+
+```text
+Valid · Hekate · 3 checks · 0 Wasm imports
+```
+
+## What the sandbox does not do
+
+<Callout type="warn" title="Not an operating-system boundary">
+
+WebAssembly constrains the generated instruction set. It does not isolate the host. The interpreter runs inside the `noesis` process, or inside Node when you use the SDK, with that process's full permissions.
+
+</Callout>
+
+- The checks receive scalar values only. They cannot read files, the network, the ledger, or the report text.
+- A passing check means the predicate was true for the supplied values. It does not establish that the values describe anything real.
+- The host evaluator and the worker share one parser. Their agreement cannot catch a parsing mistake.
+
+Next: [Ledger](/docs/runtime/ledger) for where the attempt and receipt are stored.

@@ -1,0 +1,104 @@
+---
+title: Verification
+description: What verify recomputes from a record, how its three outcomes differ, and why a verified record is consistent rather than proven.
+---
+
+Verification replays a decision from its own record. It recomputes everything the runtime derived and compares the results with what was stored. It never calls a model and never starts a worker.
+
+## Run it
+
+Verify a decision in a ledger by ID, or an exported file with no ledger at all.
+
+```sh
+target/release/noesis verify base
+target/release/noesis show base --json > base.json
+target/release/noesis verify-file base.json
+```
+
+```json
+{
+  "verified": true,
+  "status": "passed",
+  "id": "base"
+}
+```
+
+Both commands always print JSON. The workbench runs the same function for every record it opens, and the SDK exports it as `verify`. See [verify and verify-file](/docs/cli/verify).
+
+## What is replayed
+
+The verifier works through the record in this order and stops at the first mismatch.
+
+| Step | Recomputed from | Error on mismatch |
+| --- | --- | --- |
+| Engine | The `engine` string must be `noesis/0.1` | `Unsupported engine version` |
+| Attempt hash | Canonical JSON of the attempt fields | `Attempt digest mismatch` |
+| Receipt hash | The attempt hash and the receipt | `Receipt digest mismatch` or `Missing receipt` |
+| Identity | Valid `id`, boolean `granted`, valid `parent` that is not the record itself | `Invalid attempt` |
+| Request key | Engine, source hash, evidence hash, parent, grant, proposal | `Request key mismatch` |
+| Snapshot | Parsing `source` and binding `evidence` again, then comparing every snapshot field | `Snapshot mismatch at FIELD` |
+| Proposal | The rule proposal, or the recorded model proposal checked against the hashes | `Proposal mismatch` |
+| Module | Compiling the program again and hashing the bytes, for started decisions | `Module mismatch` |
+| Checks and status | Evaluating each check with the host evaluator, for started decisions | `Assessment mismatch` |
+| Non-started outcome | The status the decision order requires, with no checks | `Decision mismatch` |
+
+A model proposal is replayed without inference. The verifier confirms that the recorded proposal has an allowed action and a well-formed model identity, and that the outcome follows from it. It cannot confirm what the model actually returned.
+
+## Three outcomes
+
+| Outcome | Output | Exit |
+| --- | --- | --- |
+| Consistent | `"verified": true` with the recorded status | 0 |
+| Unresolved | `"verified": false` with status `unknown` | 3 |
+| Inconsistent | An error message on standard error, no JSON | 64 |
+
+**A failed decision verifies.** `verified` describes the record, not the checks. A fork that failed two of three checks reports:
+
+```json
+{
+  "verified": true,
+  "status": "failed",
+  "id": "changed"
+}
+```
+
+**An unknown decision does not verify.** Its hashes, key, snapshot, and proposal are still checked first, so a tampered unknown record is an error. A consistent one returns `verified` false because there is no trustworthy result to confirm.
+
+**An inconsistent record is an error.** Changing one fact in an exported file breaks the attempt hash:
+
+```text
+Noesis · Attempt digest mismatch
+```
+
+## What a standalone file cannot show
+
+`verify-file` sees one record. It checks that `parent` is a well-formed ID different from the record's own. It cannot establish that the parent exists in any ledger, or that the fork preserved the parent's program. Those are checked when the fork is created, against the ledger it is created in.
+
+## Compare two decisions
+
+`noesis compare A B` and the workbench's **Changes** tab report what differs between two decisions of the same program.
+
+```sh
+target/release/noesis compare base changed
+```
+
+| Field | Contents |
+| --- | --- |
+| `facts` | Each fact whose value differs, with `from` and `to` |
+| `beliefs` | Each belief whose value differs |
+| `checks` | Each check whose `passed` result differs. A missing result compares as `null`. |
+| `revision`, `status`, `grant`, `planner`, `proposal` | A pair: the first decision's value, then the second's |
+
+Compare requires identical source hashes and fails with `A comparison requires the same program` otherwise. It reads the two records as stored, with the ledger's integrity checks. It does not run full verification on either one first.
+
+## The limit of verification
+
+<Callout type="warn" title="Consistency, not provenance">
+
+A verified record is internally consistent: its hashes match its contents, and replaying its program over its evidence gives the recorded result. Nothing is signed. Anyone who can edit the record or the ledger can change the contents and recompute every hash, and the result will verify.
+
+</Callout>
+
+Verification also says nothing about the report. A record that verifies as `passed` shows that the predicates were true for the supplied facts. Whether a build ran, a test suite passed, or a source is independent is outside what the record can establish. See [Scope and trust](/docs/guide/scope-and-trust).
+
+Next: [Recovery](/docs/runtime/recovery) for unresolved attempts.

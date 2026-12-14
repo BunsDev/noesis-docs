@@ -1,0 +1,95 @@
+---
+title: Reports
+description: The evidence JSON a program is evaluated against, and how facts are validated, ordered, and hashed.
+---
+
+A program never reads files, repositories, or services. It is evaluated against one report: a small JSON document that supplies a value for every declared input. Noesis calls the bound report the evidence.
+
+## Shape
+
+```json
+{
+  "revision": "r08",
+  "facts": {
+    "total": 12,
+    "passed": 12,
+    "flaky": 0,
+    "clean": true
+  }
+}
+```
+
+A report is a JSON object with exactly two keys, `revision` and `facts`. Any other top-level key, or a missing one, is rejected with `Expected only revision and facts`.
+
+## Revision
+
+The revision is an opaque label for this version of the facts. Noesis records it and shows it in history. It does not interpret it.
+
+| Rule | Value |
+| --- | --- |
+| Type | JSON string |
+| Length | 1 to 80 characters |
+| First character | ASCII letter or digit |
+| Remaining characters | ASCII letters, digits, `.`, `_`, `/`, `-` |
+
+`r08`, `draft-3`, and `release/2026.12-rc_1` are valid. An empty string, a value with spaces, or a number fails with `Invalid revision`.
+
+## Facts
+
+`facts` is a JSON object whose keys match the program's inputs exactly.
+
+| Declared type | Accepted JSON | Rejected |
+| --- | --- | --- |
+| `bool` | `true`, `false` | `0`, `1`, strings, `null` |
+| `int` | A number with no fractional part from 0 through 2,147,483,647 | Negative numbers, fractions, strings, booleans, `null` |
+
+The report is closed in both directions:
+
+- A declared input that is absent fails with `Missing input NAME`.
+- A value of the wrong type or out of range fails with `Expected int for NAME` or `Expected bool for NAME`.
+- A key that no input declares fails with `Unexpected input field`.
+
+Integer facts are checked by value, not by spelling. `12`, `12.0`, and `1.2e1` all bind as `12`, and negative zero binds as `0`. Standard JSON parsing applies, so supply each key once.
+
+## Binding order
+
+Binding walks the inputs in declaration order, not in the order the report lists them. The bound evidence always has `revision` first and then the facts in declaration order.
+
+This report binds to exactly the same evidence as the one above:
+
+```json
+{ "facts": { "clean": true, "flaky": 0, "passed": 12, "total": 12 }, "revision": "r08" }
+```
+
+The same ordered values become the scalar slots that expressions read: inputs first, then each belief as it is computed. For the patch example the slots are `12, 12, 0, true, true, true`.
+
+## Hashes
+
+Two digests identify what a decision was evaluated against. Both are lowercase hexadecimal SHA-256.
+
+| Field | Covers |
+| --- | --- |
+| `sourceHash` | The exact UTF-8 bytes of the submitted source, before any line-ending normalization. |
+| `evidenceHash` | The compact JSON of the bound evidence: `revision`, then `facts` in declaration order, with normalized integers. |
+
+Because the evidence hash is computed after binding, reordering keys or writing `12.0` for `12` does not change it. Changing any value, or the revision, does. Converting a source file from LF to CRLF changes the source hash even though the program parses identically.
+
+You can reproduce the evidence hash for the shipped patch report with any SHA-256 tool:
+
+```sh
+printf '%s' '{"revision":"r08","facts":{"total":12,"passed":12,"flaky":0,"clean":true}}' | shasum -a 256
+```
+
+```text
+b3dcc8eecd57869e31e085682313ee8fe3cf6b26b98537de397f0e1435e9d797  -
+```
+
+The canonical encoding that record digests use is described in [Records](/docs/runtime/records).
+
+## What a report can and cannot say
+
+A report is data you assert. Noesis checks its shape and evaluates rules over it. It does not run tests, count sources, or confirm that `clean` describes a real build. A passed decision means the supplied facts satisfied the declared checks. See [Scope and trust](/docs/guide/scope-and-trust).
+
+Reports are stored in plaintext inside each recorded decision. Use synthetic values in anything you intend to commit or share.
+
+Next: [Limits](/docs/language/limits).

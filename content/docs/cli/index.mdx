@@ -1,0 +1,99 @@
+---
+title: CLI Reference
+description: The command map for the native noesis binary, its global flags, and how it chooses a ledger.
+---
+
+import { HubCards } from '@/components/hub-cards';
+
+The command is `noesis`. It is a native Rust binary that parses programs, records decisions in a local SQLite ledger, and serves the workbench. Every decision the workbench or the SDK can make is also available here.
+
+## Invoke the binary
+
+`npm run build` writes the release binary to `target/release/noesis`. It is not installed on your `PATH`, so run it from the checkout root:
+
+```sh
+target/release/noesis help
+```
+
+`node bin/noesis.js` is a small launcher for the same binary. It forwards arguments, `SIGINT` and `SIGTERM`, and the exit code. When the release binary is missing it prints `Noesis · Run npm run build first.` and exits 64. `npm start` uses the launcher to run `studio`.
+
+The pages in this section write runnable commands as `target/release/noesis` and refer to them in prose as `noesis run`, `noesis fork`, and so on.
+
+## Help
+
+`noesis`, `noesis help`, `noesis --help`, and `noesis -h` all print the same text and exit 0:
+
+```text
+Noesis 0.2 · local decision workbench
+  noesis demo
+  noesis check PROGRAM.noe
+  noesis run PROGRAM.noe --input REPORT.json [--allow-assess] [--model NAME] [--id KEY]
+  noesis fork ID --input REPORT.json [--allow-assess] [--model NAME] [--id KEY]
+  noesis history
+  noesis show ID
+  noesis verify ID
+  noesis verify-file RECORD.json
+  noesis compare ID ID
+  noesis studio [--port 4173]
+
+Use --json for machine-readable results, --db FILE to choose a ledger.
+--model explicitly sends intent, facts and eligibility to the local Ollama service.
+No grants are inherited. A denied assessment is recorded.
+```
+
+There is no per-command help. An unknown command, or a known command with the wrong number of positional arguments, prints this text to standard error and exits 64.
+
+## Command map
+
+| Command | Use it for | Ledger |
+| --- | --- | --- |
+| [`noesis check PROGRAM.noe`](/docs/cli/check) | Parse a program and prepare its Wasm module without recording anything. | Not opened |
+| [`noesis run PROGRAM.noe --input REPORT.json`](/docs/cli/run) | Record one decision for a program and a report. | Written |
+| [`noesis fork ID --input REPORT.json`](/docs/cli/run#fork-a-saved-attempt) | Record a new decision that reuses a saved attempt's program with a different report. | Written |
+| [`noesis history`](/docs/cli/inspect#list-recent-attempts) | List the 50 newest attempts. | Read |
+| [`noesis show ID`](/docs/cli/inspect#show-one-attempt) | Print one saved decision, or export it with `--json`. | Read |
+| [`noesis compare ID ID`](/docs/cli/inspect#compare-two-attempts) | Report what changed between two attempts of the same program. | Read |
+| [`noesis verify ID`](/docs/cli/verify) | Check a saved decision for internal consistency. | Read |
+| [`noesis verify-file RECORD.json`](/docs/cli/verify#verify-an-exported-record) | Check an exported decision without a ledger. | Not opened |
+| [`noesis studio`](/docs/cli/studio) | Serve the workbench on loopback. | Read and written |
+| [`noesis demo`](/docs/cli/demo) | Record a pass, a failed fork, and a denial from the patch example. | Written |
+
+## Global flags
+
+Flags can appear before or after the command and its arguments.
+
+| Flag | Applies to | Meaning |
+| --- | --- | --- |
+| `--json` | `check`, `run`, `fork`, `history`, `show`, `demo` | Print pretty-printed JSON instead of the terminal view. `compare`, `verify`, and `verify-file` always print JSON. |
+| `--db FILE` | Every command that opens a ledger | Choose the SQLite ledger for this invocation. |
+| `--help`, `-h` | Any | Print the help text and exit 0. |
+
+Command-specific flags are `--input`, `--allow-assess`, `--id`, and `--model` on [`run` and `fork`](/docs/cli/run), and `--port` on [`studio`](/docs/cli/studio). An unrecognized flag is an error with exit 64.
+
+Errors are written to standard error as one line starting with `Noesis · `. `--json` does not change the error format.
+
+## Choose a ledger
+
+Commands that read or write decisions resolve the ledger path in this order:
+
+1. `--db FILE`
+2. A non-empty `NOESIS_DB` environment variable
+3. `.noesis/ledger.sqlite` under the directory you run the command from
+
+The CLI creates the parent directory when it does not exist. Use `:memory:` for a ledger that lives only for the duration of one process:
+
+```sh
+target/release/noesis demo --db :memory:
+```
+
+An in-memory ledger is discarded when the command exits, so `run` followed by `show` in a second invocation cannot see it. Use a file path when later commands need the record.
+
+<Callout type="warn" title="The ledger is plaintext">
+
+The ledger stores full program source, facts, and results unencrypted. Keep it in a private directory. See [Ledger](/docs/runtime/ledger) for the format and [Security](/docs/reference/security) for the trust boundary.
+
+</Callout>
+
+## Pages in this section
+
+<HubCards href="/docs/cli" />

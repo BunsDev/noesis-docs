@@ -1,0 +1,96 @@
+---
+title: Recovery
+description: How unresolved attempts read, why they are never retried, and what to do after a crash or a lost response.
+---
+
+An attempt is reserved before its checks run and receives its receipt afterward, in two separate writes. Recovery is about the gap between them.
+
+## A pending attempt reads as unknown
+
+Until a receipt is committed, every reader returns this synthesized receipt for the attempt:
+
+```json
+{
+  "status": "unknown",
+  "reason": "No final receipt. Check the original attempt before starting another.",
+  "started": null,
+  "checks": [],
+  "finishedAt": null
+}
+```
+
+`started` is `null` because the ledger cannot tell whether the worker ran. `receiptHash` is `null` on the record. History lists the attempt with status `unknown`, and the CLI prints `Wasm unconfirmed`.
+
+The same reading covers two cases that look identical from outside:
+
+- another process owns the attempt and is still executing it;
+- the owning process stopped after the reservation and before the receipt.
+
+## Re-read the same ID first
+
+```sh
+target/release/noesis show ATTEMPT_ID
+target/release/noesis verify ATTEMPT_ID
+```
+
+If an owner was still running, a later read returns the real receipt. `verify` exits 3 with `"verified": false` while the attempt is unresolved.
+
+Repeating the original request with the same ID is also safe. The runtime finds the reservation, confirms the request key matches, and returns the stored decision. It does not execute anything.
+
+## No retry and no retroactive success
+
+If the process crashed and no receipt was committed, the attempt stays unresolved permanently.
+
+- The runtime never retries an attempt on its own.
+- No command writes a receipt for an existing attempt after the fact.
+- A written `unknown` receipt, where the worker ran and its result could not be trusted, is final in the same way.
+
+Because the checks are pure, you can start a new run with a new ID after reviewing the original. The new decision stands on its own. It does not establish what the earlier attempt would have recorded.
+
+<Callout type="warn" title="Never edit a receipt">
+
+Do not insert or alter rows to resolve an unknown attempt. The append-only triggers reject updates through the schema, and a hand-written receipt would make the ledger claim something the runtime never observed.
+
+</Callout>
+
+## Forks of unknown attempts are refused
+
+An unresolved attempt cannot be a parent. The CLI stops with `Resolve the missing receipt before forking`, and the runtime refuses the same request from the workbench or the SDK with `Resolve the missing receipt before forking this attempt`. The workbench does not offer **Fork evidence** on an unknown record.
+
+## A lost response
+
+If the workbench or an HTTP client sends a run request and the response never arrives, the request may still have completed. A lost response does not prove that the reservation failed.
+
+1. Look for the attempt ID in history before creating another attempt.
+2. If it is there, open it. The decision is the one your request produced.
+3. If it is not there, the request did not reserve the ID and you can send it again.
+
+The workbench reports the failure and points you to history for that ID. See [History](/docs/workbench/history).
+
+## What attempt IDs deduplicate
+
+An attempt ID deduplicates assessment requests against one local ledger. That is the whole guarantee.
+
+| Covered | Not covered |
+| --- | --- |
+| A second request with the same ID and the same key returns the first decision | Exactly-once model inference |
+| A second request with the same ID and a different key is rejected | Collection of the upstream data in your report |
+| Two processes racing on one ID: one reserves, the other reads | Any effect outside the ledger |
+
+A `--model` request is sent before the reservation, so a model can be called for a request that later conflicts or fails. Model runs always receive fresh IDs for that reason.
+
+## What creates a receipt
+
+| Situation | Attempt row | Receipt row |
+| --- | --- | --- |
+| Invalid program or report | No | No |
+| Model request failed or returned an invalid response | No | No |
+| ID conflict with a different request | No new row | No new row |
+| Skipped, denied, or blocked | Yes | Yes |
+| Passed or failed | Yes | Yes |
+| Worker result could not be verified | Yes | Yes, with status `unknown` |
+| Process stopped between the two writes | Yes | No |
+
+If the receipt write itself fails, for example on a full disk, the command reports the storage error and the attempt is left reserved without a receipt.
+
+Next: [Troubleshooting](/docs/reference/troubleshooting) for symptoms across the CLI, workbench, and SDK.

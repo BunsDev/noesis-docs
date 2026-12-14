@@ -1,0 +1,75 @@
+---
+title: Language
+description: A small typed language for stating what a decision reads, believes, proposes, and checks.
+---
+
+import { HubCards } from '@/components/hub-cards';
+
+A Noesis program describes one bounded decision. It names the scalar inputs it reads, derives boolean beliefs from them, states when an assessment may be proposed, and lists the checks that the assessment runs. The file extension is `.noe`.
+
+The language is deliberately closed. There are two types, eight binary operators, and `not`. There are no functions, loops, strings to compute with, imports, or host calls. Every program terminates, and every check compiles to a straight-line WebAssembly function.
+
+## A program you can run
+
+```noe
+familiar Scout {
+  intent "Check a claim against a source count"
+  input sources: int
+  belief corroborated = sources >= 2
+  propose assess when sources > 0
+  sandbox wasm
+  check "Independent source threshold" = corroborated
+  view "Source review" {
+    show sources "Sources"
+    show corroborated "Threshold met"
+  }
+}
+```
+
+Save it as `scout.noe`, and save this report beside it as `scout.json`:
+
+```json
+{ "revision": "brief-01", "facts": { "sources": 1 } }
+```
+
+Then check the program and run it with one granted assessment:
+
+```sh
+target/release/noesis check scout.noe
+target/release/noesis run scout.noe --input scout.json --allow-assess --id scout1 --db :memory:
+```
+
+```text
+Valid · Scout · 1 checks · 0 Wasm imports
+
+Source review   /   Scout   ·   brief-01   ·   FAILED
+Check a claim against a source count
+Sources 1   |   Threshold met false
+  corroborated = false    (sources >= 2)
+  proposal assess via rule   ·   grant yes   ·   Wasm started
+  × Independent source threshold
+1 of 1 checks failed.
+Attempt  scout1
+```
+
+The run exits with code 1 because a check failed. `--db :memory:` keeps this attempt out of your working ledger. Change `sources` to `2` and the same program passes. The language evaluates the numbers you supply. It has no way to establish that two sources are actually independent.
+
+## Declaration order
+
+A program is one `familiar` block. Its declarations appear in a fixed order, and the parser rejects anything out of place.
+
+| Order | Declaration | Count | Purpose |
+| --- | --- | --- | --- |
+| 1 | `intent "…"` | exactly one | A label stating what the decision is for. |
+| 2 | `input name: int` or `input name: bool` | 1 to 32 | The scalar facts the report must supply. |
+| 3 | `belief name = predicate` | 0 to 32 | Named boolean expressions over inputs and earlier beliefs. |
+| 4 | `propose assess when predicate` | exactly one | The condition under which an assessment may be proposed. |
+| 5 | `sandbox wasm` | exactly one | The only supported backend. |
+| 6 | `check "label" = predicate` | 1 to 32 | The boolean rules the assessment evaluates. |
+| 7 | `view "title" { show name "label" … }` | exactly one, 1 to 12 fields | Which values a surface displays. |
+
+A valid program grants nothing. `propose assess when` only makes a proposal eligible. The host decides whether to grant it, once per attempt. See [Core concepts](/docs/guide/concepts).
+
+## In this section
+
+<HubCards href="/docs/language" />

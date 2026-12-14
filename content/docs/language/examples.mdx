@@ -1,0 +1,236 @@
+---
+title: Examples
+description: The three programs that ship with Noesis, their reports, and a worked trace of a forked decision.
+---
+
+Three programs live in the `examples` directory of the repository. They are also embedded in the binary, so the workbench and `noesis demo` use the same text. All reports contain synthetic values.
+
+| Program | Familiar | Report | First granted result |
+| --- | --- | --- | --- |
+| `examples/patch.noe` | Hekate | `examples/patch.json` | Passed, 3 of 3 checks |
+| `examples/research.noe` | Sage | `examples/research.json` | Failed, 2 of 3 checks failed |
+| `examples/continuity.noe` | Hekate | `examples/continuity.json` | Failed, 1 of 2 checks failed |
+
+A fourth report, `examples/regression.json`, is a changed copy of the patch report used for forks.
+
+The commands on this page pass `--db :memory:` or a scratch path so they do not write to your working ledger.
+
+## Patch review
+
+Do the reported counts and the clean-build flag meet the stated checks?
+
+```noe
+familiar Hekate {
+  intent "Assess a patch against its test report"
+  input total: int
+  input passed: int
+  input flaky: int
+  input clean: bool
+
+  belief complete = total > 0 and passed == total
+  belief stable = flaky == 0
+
+  propose assess when total > 0
+  sandbox wasm
+  check "Every test passed" = complete
+  check "No flaky tests" = stable
+  check "Clean build" = clean
+
+  view "Patch review" {
+    show passed "Passed"
+    show total "Tests"
+    show stable "Stable"
+    show clean "Clean"
+  }
+}
+```
+
+```json
+{ "revision": "r08", "facts": { "total": 12, "passed": 12, "flaky": 0, "clean": true } }
+```
+
+```sh
+target/release/noesis run examples/patch.noe --input examples/patch.json --allow-assess --id base --db :memory:
+```
+
+```text
+Patch review   /   Hekate   ·   r08   ·   PASSED
+Assess a patch against its test report
+Passed 12   |   Tests 12   |   Stable true   |   Clean true
+  complete = true    (total > 0 and passed == total)
+  stable = true    (flaky == 0)
+  proposal assess via rule   ·   grant yes   ·   Wasm started
+  ✓ Every test passed
+  ✓ No flaky tests
+  ✓ Clean build
+All declared checks passed.
+Attempt  base
+```
+
+The program reads four numbers. It never runs the tests or inspects a build.
+
+## Research brief
+
+Do the reported sources, attribution, and review satisfy the rubric?
+
+```noe
+familiar Sage {
+  intent "Check a research brief before editorial review"
+  input sources: int
+  input primary: int
+  input unattributed: int
+  input reviewed: bool
+  belief corroborated = primary >= 2 and primary <= sources
+  belief attributable = unattributed == 0
+
+  propose assess when sources > 0
+  sandbox wasm
+  check "At least two primary sources" = corroborated
+  check "All claims attributed" = attributable
+  check "Human review recorded" = reviewed
+
+  view "Brief review" {
+    show sources "Sources"
+    show primary "Primary"
+    show unattributed "Unattributed"
+    show reviewed "Reviewed"
+  }
+}
+```
+
+```json
+{ "revision": "draft-3", "facts": { "sources": 6, "primary": 2, "unattributed": 1, "reviewed": false } }
+```
+
+With one grant the first check passes and the other two fail, because one claim is unattributed and no review is recorded. The receipt reads `2 of 3 checks failed.` and the command exits with code 1.
+
+## Reply continuity
+
+Does an available reply belong to the expected session and run?
+
+```noe
+# Check the eligibility of a proposed reply from a saved run.
+familiar Hekate {
+  intent "Check whether a recovered reply belongs to this run"
+  input expectedSession: int
+  input observedSession: int
+  input expectedRun: int
+  input observedRun: int
+  input hasReply: bool
+  input withdrawn: bool
+
+  belief linked = expectedRun == observedRun and expectedSession == observedSession
+  belief available = hasReply and not withdrawn
+  belief eligible = linked and available
+
+  propose assess when expectedSession > 0 and expectedRun > 0
+  sandbox wasm
+  check "The run and the session match" = linked
+  check "Reply present and active" = available
+
+  view "Reply continuity" {
+    show expectedRun "Expected run"
+    show observedRun "Source run"
+    show linked "Linked"
+    show eligible "Eligible"
+  }
+}
+```
+
+```json
+{
+  "revision": "recovery-1",
+  "facts": {
+    "expectedSession": 42, "observedSession": 41,
+    "expectedRun": 130, "observedRun": 130,
+    "hasReply": true, "withdrawn": false
+  }
+}
+```
+
+The runs match but the sessions differ, so `linked` is false and the first check fails. `eligible` is a belief that no check reads. It appears in the view only.
+
+The identifiers are synthetic integers. The program reads no transcripts and sends no replies. If you set `expectedSession` to `0`, the guard becomes false and a run is recorded as `skipped` without starting the checks.
+
+## Worked trace
+
+This trace follows one patch decision and two forks of it. It uses a scratch ledger so the three attempts can see each other.
+
+<Steps>
+<Step>
+
+### Record the baseline
+
+```sh
+target/release/noesis run examples/patch.noe --input examples/patch.json --allow-assess --id base --db /tmp/trace.sqlite
+```
+
+The report has 12 passed out of 12. `complete` evaluates to true. `flaky` is zero, so `stable` is true. The guard `total > 0` makes the proposal eligible, the grant allows it, and all three checks pass.
+
+</Step>
+<Step>
+
+### Fork with one changed fact
+
+Copy the report, change only `passed` to `11`, and give it a new revision:
+
+```json
+{ "revision": "r08-b", "facts": { "total": 12, "passed": 11, "flaky": 0, "clean": true } }
+```
+
+```sh
+target/release/noesis fork base --input passed11.json --allow-assess --id only11 --db /tmp/trace.sqlite
+```
+
+`complete` becomes false. `stable` and the proposal are unchanged. The checks yield false, true, true, the receipt reads `1 of 3 checks failed.`, and the exit code is 1.
+
+</Step>
+<Step>
+
+### Fork with the shipped regression report
+
+`examples/regression.json` changes two facts, not one. It sets `passed` to `11` and `flaky` to `1`, under revision `r09`.
+
+```sh
+target/release/noesis fork base --input examples/regression.json --allow-assess --id changed --db /tmp/trace.sqlite
+```
+
+```text
+Patch review   /   Hekate   ·   r09   ·   FAILED
+Assess a patch against its test report
+Passed 11   |   Tests 12   |   Stable false   |   Clean true
+  complete = false    (total > 0 and passed == total)
+  stable = false    (flaky == 0)
+  proposal assess via rule   ·   grant yes   ·   Wasm started
+  × Every test passed
+  × No flaky tests
+  ✓ Clean build
+2 of 3 checks failed.
+Attempt  changed    fork of base
+```
+
+Both beliefs flip, so two checks fail.
+
+</Step>
+<Step>
+
+### Compare parent and fork
+
+```sh
+target/release/noesis compare base changed --db /tmp/trace.sqlite
+```
+
+The comparison lists only what differs: the facts `passed` and `flaky`, the beliefs `complete` and `stable`, and the checks `Every test passed` and `No flaky tests`. Status moves from `passed` to `failed`. The grant, planner, and proposal are the same on both sides.
+
+</Step>
+</Steps>
+
+The parent record is never modified. A fork is a new attempt that fixes the parent's source and starts with no permission of its own, which is why each fork above passes `--allow-assess` again. See [Run and fork](/docs/cli/run) and [Inspect](/docs/cli/inspect).
+
+<Callout type="info" title="One fact or two">
+
+The workbench walkthrough changes only `passed`, which fails one check. `noesis demo` and the fork commands in the README use `examples/regression.json`, which fails two. Both are correct for the evidence they supply.
+
+</Callout>
+
+Next: [Reports](/docs/language/reports) for the evidence format, or [First decision](/docs/guide/first-decision) to follow the same trace in the workbench.

@@ -1,0 +1,140 @@
+---
+title: Troubleshooting
+description: Symptoms across the CLI, workbench, and SDK, each with its cause and the first fix to try.
+---
+
+Find the symptom, apply the first fix, and re-run the command that failed before changing anything else. CLI errors are printed to standard error as `Noesis · MESSAGE` and exit 64 unless noted.
+
+## Recovery rules
+
+- Read before you write. `noesis history`, `noesis show`, and `noesis verify` change nothing.
+- Never edit a ledger or a receipt to clear an error. Preserve the file and work on a copy.
+- After a failed or lost run, look for the attempt ID in history before creating another attempt.
+
+## Address already in use
+
+**Symptom.** Starting the workbench fails.
+
+```text
+Noesis · Address already in use (os error 48)
+```
+
+The error number varies by operating system.
+
+**Cause.** Another process, often an earlier `noesis studio`, holds the port.
+
+**Fix.** Choose another port, or pass `0` to let the operating system pick a free one, then open the printed address.
+
+```sh
+target/release/noesis studio --port 0
+```
+
+Open the printed `http://127.0.0.1:PORT` exactly. `localhost` is refused with `Use the printed loopback URL`. A port outside 0 to 65535 fails with `Invalid port`.
+
+## Stale page
+
+**Symptom.** The workbench shows a request error, or an API call returns 403 with `Reload the local workbench`.
+
+**Cause.** The server was restarted or the assets were rebuilt. The session value in the open page belongs to the previous start.
+
+**Fix.** Save any draft with the editor's save button, then reload the page. Drafts are not stored by the server.
+
+## Missing binary or addon
+
+**Symptom.** One of these:
+
+- `node bin/noesis.js` or `npm start` prints `Noesis · Run npm run build first.` and exits 64.
+- `noesis studio` fails with `Missing workbench assets. Run npm run web.`
+- Importing the SDK fails because `packages/sdk/noesis.node` cannot be loaded.
+
+**Cause.** The checkout has not been built, was built for another operating system or CPU architecture, or Cargo wrote its output somewhere else.
+
+**Fix.** Build in the same checkout.
+
+```sh
+npm ci
+npm run build
+```
+
+Clear any `CARGO_TARGET_DIR` override first. The launcher expects `target/release/noesis` and the SDK loads `packages/sdk/noesis.node`. If you moved the executable, set `NOESIS_ASSETS` to a trusted directory that contains `index.html`, `app.js`, and `style.css`. See [Install](/docs/guide/install).
+
+## Missing browser
+
+**Symptom.** `npm run e2e` or `npm run verify` fails before any browser test runs.
+
+**Cause.** The Chromium build that matches the installed Playwright version is not present.
+
+**Fix.**
+
+```sh
+npx playwright install chromium
+```
+
+On Linux, add `--with-deps` to install the system libraries as well.
+
+## Unavailable archive
+
+**Symptom.** `npm run reference`, `npm run differential`, or `npm run benchmark` fails at startup.
+
+**Cause.** These three commands compare against the original 0.1.0 archive, which is kept outside the repository. They need the ZIP file and the `unzip` command.
+
+**Fix.** Set `NOESIS_ARCHIVE` to the archive's path, or place it at `~/Downloads/Noesis-0.1.0.zip`. The harness checks the archive's SHA-256 before extracting it. The ordinary test suite uses committed fixtures and does not need the archive. See [Qualification](/docs/reference/qualification).
+
+## Unexpected unknown
+
+**Symptom.** A decision shows `unknown`, `noesis verify` exits 3, or a fork is refused with `Resolve the missing receipt before forking`.
+
+**Cause.** Either the attempt has no receipt yet, or the worker's result could not be verified. The reason string tells you which:
+
+| Reason | Meaning |
+| --- | --- |
+| `No final receipt. Check the original attempt before starting another.` | Reserved, and no receipt has been committed |
+| `Worker completion could not be verified. No automatic retry.` | Executed, and the result was rejected |
+
+**Fix.** Note the attempt ID, wait for any process that may still own it, and read it again. If it stays unresolved, review it and start a separately identified run. Do not edit the receipt. See [Recovery](/docs/runtime/recovery).
+
+## Invalid ledger or digest
+
+**Symptom.** A read or a verification fails with one of these messages.
+
+| Message | Raised when |
+| --- | --- |
+| `Attempt integrity check failed` | A stored attempt body no longer matches its hash |
+| `Receipt integrity check failed` | A stored receipt no longer matches its linked hash |
+| `Invalid attempt JSON`, `Invalid receipt JSON` | A stored body does not parse |
+| `Unsupported ledger schema` | The file's `user_version` is not 0 or 1 |
+| `Unexpected ledger tables` | The file is not a Noesis ledger |
+| `Attempt digest mismatch`, `Receipt digest mismatch` | An exported record was changed after export |
+| `Snapshot mismatch at FIELD`, `Module mismatch`, `Assessment mismatch` | A record's contents disagree with a replay of its own program |
+
+**Cause.** The file or record was modified, truncated, re-serialized with different key order, or written by an unsupported version.
+
+**Fix.** Stop writing to the file. Preserve it and compare it with a consistent backup. Verification checks internal consistency only. It has no independent signature to consult, so it cannot tell you which copy is the original. See [Verification](/docs/runtime/verification).
+
+## Attempt ID conflict
+
+**Symptom.** `Attempt ID already belongs to a different request`.
+
+**Cause.** The ID exists in this ledger with a different program, report, parent, grant, or proposal.
+
+**Fix.** Use a new ID, or omit `--id` to allocate one. To see what the ID already holds, run `noesis show ID`.
+
+## Model unavailable
+
+**Symptom.** A run with `--model` fails.
+
+| Message | Meaning |
+| --- | --- |
+| `Local inference failed. Check the model and local service.` | The service could not be reached, returned an error status, or did not answer within 30 seconds |
+| `Invalid model response. No assessment requested.` | The answer was not a completed response with one allowed action |
+| `Model response exceeds 64 KiB` | The answer was too large |
+| `Invalid model name` | The name has characters outside letters, digits, and `_ . : / -`, or is longer than 96 |
+| `Model runs receive fresh IDs. Omit --id.` | `--model` was combined with `--id` |
+
+**Cause.** The local Ollama service is not running, the model is not installed or is still loading, or it does not support structured output.
+
+**Fix.** Confirm the service has the model ready and try again, since a cold model can exceed the timeout on its first request. No attempt is created when the model request fails. Omit `--model` to use the deterministic rule proposal. See [Model proposals](/docs/optional/model-proposals).
+
+## Still stuck
+
+Collect the exact command, its output and exit code, the attempt ID, and the output of `noesis verify ID`. Leave the ledger untouched while you investigate.

@@ -1,0 +1,7 @@
+{
+  "title": "Local API",
+  "description": "The loopback HTTP contract",
+  "root": true,
+  "icon": "LuNetwork",
+  "pages": ["endpoints", "errors"]
+}

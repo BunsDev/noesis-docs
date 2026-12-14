@@ -1,0 +1,7 @@
+{
+  "title": "Runtime",
+  "description": "Decisions, sandbox, and ledger",
+  "root": true,
+  "icon": "LuCpu",
+  "pages": ["---Decision---", "statuses", "sandbox", "---Record---", "ledger", "records", "verification", "recovery"]
+}

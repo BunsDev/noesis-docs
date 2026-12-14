@@ -1,0 +1,1125 @@
+/* ─── Theme tokens (homepage-scoped) ──────────────────────────────────────── */
+/*
+ * Dark defaults live on `.homeMain`. Light overrides are scoped via
+ * `:global(html.light) .homeMain { ... }` below.
+ *
+ * Token rules of thumb:
+ *  - `--home-surface*`     → card/panel backgrounds (flip dark ↔ light)
+ *  - `--home-fg*`          → text tiers (flip dark ↔ light)
+ *  - `--home-border*`      → 1px lines (flip alpha + hue for legibility)
+ *  - `--home-violet`       → brand accent: same hue, slightly deeper in light
+ *  - `--home-violet-text`  → readable violet ON BG: lighter in dark, darker in light
+ *  - `--home-violet-soft`  → tinted background fills
+ *  - `--home-ember`        → candle gold; ONLY on "record" marks (sigil core,
+ *                            live tick). Never a second general accent.
+ *  - `--home-display`      → EB Garamond, bundled in app/layout.tsx; headings
+ *                            and the editorial line only.
+ */
+
+/* The landing page spans the window. The nav and the page share one gutter,
+ * so the logo lines up with the stage's left edge and the nav's icons with
+ * its right. Fumadocs caps the home nav at --fd-layout-width; lift that here. */
+.shell {
+  --home-gutter: clamp(1rem, 2vw, 1.5rem);
+}
+
+.shell :global(#nd-nav) > div > * {
+  max-width: none;
+}
+
+.shell :global(#nd-nav) nav {
+  padding-inline: var(--home-gutter);
+}
+
+.homeMain {
+  /* Dark defaults */
+  --home-surface:       #0A0A0E;
+  --home-surface-elev:  #111118;
+  --home-surface-soft:  rgba(154,142,205,0.07);
+  --home-fg:            #E8E8E8;
+  --home-fg-strong:     #F4F2FF;
+  --home-fg-muted:      #A8A8A8;
+  --home-fg-subtle:     #787878;
+  --home-fg-faint:      #555;
+  --home-border:        rgba(154,142,205,0.14);
+  --home-border-strong: rgba(154,142,205,0.32);
+  --home-violet:        #9A8ECD;
+  --home-violet-text:   #B4AAEB;
+  --home-violet-soft:   rgba(154,142,205,0.15);
+  --home-violet-softer: rgba(154,142,205,0.07);
+  --home-hero-bg:       #08080B;
+  --home-hero-tint:     rgba(154,142,205,0.1);
+  --home-ember:         #C89B4B;
+  --home-sigil-ring:    rgba(154,142,205,0.45);
+  --home-sigil-dim:     rgba(154,142,205,0.22);
+  --home-sigil-knockout:#08080B;
+  --home-on-violet:     #07070A;
+  --home-reveal-shadow: 0 18px 48px rgb(0 0 0 / 0.5);
+  --home-hairline:      rgba(154,142,205,0.09);
+  --home-mark:          rgba(180,170,235,0.45);
+  --home-glow:          rgba(154,142,205,0.2);
+  --home-grain:         0.07;
+  --home-hero-bg-top:   #0C0C12;
+  --home-card-top:      rgba(24,23,34,0.86);
+  --home-card-bottom:   rgba(12,12,18,0.86);
+  --home-card-border:   rgba(154,142,205,0.17);
+  --home-card-highlight:rgba(255,255,255,0.06);
+  --home-card-shadow:   0 30px 70px -34px rgb(0 0 0 / 0.75);
+  --home-well:          rgba(4,4,7,0.65);
+
+  --home-display: var(--nx-font-display);
+  --home-mono: var(--nx-font-mono);
+
+  /* Layout. The page is one screen: everything below the 3.5rem Fumadocs
+   * nav. Sizes scale with the small viewport height (svh, which assumes
+   * mobile browser bars are showing) so the page fits as the window
+   * changes. It is a minimum, not a clamp: a window too short for the
+   * content scrolls rather than clipping it. */
+  --home-nav: 3.5rem;
+  --home-gap: clamp(0.5rem, 1.6svh, 1rem);
+  --home-pad-x: var(--home-gutter, clamp(1rem, 2vw, 1.5rem));
+
+  box-sizing: border-box;
+  display: grid;
+  width: 100%;
+  min-height: calc(100svh - var(--home-nav));
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--home-gap);
+  margin: 0 auto;
+  padding: var(--home-gap) var(--home-pad-x) clamp(0.75rem, 2svh, 1.5rem);
+  color: var(--home-fg);
+}
+
+:global(html.light) .homeMain {
+  --home-surface:       #FFFFFF;
+  --home-surface-elev:  #F4F0FA;
+  --home-surface-soft:  rgba(108,90,200,0.06);
+  --home-fg:            #1F1A33;
+  --home-fg-strong:     #15102A;
+  --home-fg-muted:      #5C5572;
+  --home-fg-subtle:     #6B5F7F;
+  --home-fg-faint:      #9A91AB;
+  --home-border:        rgba(108,90,200,0.2);
+  --home-border-strong: rgba(108,90,200,0.45);
+  --home-violet:        #6C5AC8;
+  --home-violet-text:   #4A3DA0;
+  --home-violet-soft:   rgba(108,90,200,0.1);
+  --home-violet-softer: rgba(108,90,200,0.05);
+  --home-hero-bg:       #FBF9FF;
+  --home-hero-tint:     rgba(108,90,200,0.08);
+  --home-ember:         #9A7226;
+  --home-sigil-ring:    rgba(108,90,200,0.5);
+  --home-sigil-dim:     rgba(108,90,200,0.26);
+  --home-sigil-knockout:#FBF9FF;
+  --home-on-violet:     #FFFFFF;
+  --home-reveal-shadow: 0 18px 48px rgb(40 30 90 / 0.16);
+  --home-hairline:      rgba(108,90,200,0.14);
+  --home-mark:          rgba(108,90,200,0.5);
+  --home-glow:          rgba(108,90,200,0.14);
+  --home-grain:         0.05;
+  --home-hero-bg-top:   #FFFFFF;
+  --home-card-top:      rgba(255,255,255,0.92);
+  --home-card-bottom:   rgba(249,247,255,0.92);
+  --home-card-border:   rgba(108,90,200,0.18);
+  --home-card-highlight:rgba(255,255,255,1);
+  --home-card-shadow:   0 30px 70px -36px rgb(40 30 90 / 0.28);
+  --home-well:          rgba(108,90,200,0.05);
+}
+
+/* Visible keyboard focus everywhere on the page */
+.homeMain a:focus-visible,
+.homeMain button:focus-visible,
+.homeMain summary:focus-visible {
+  outline: 2px solid var(--home-violet);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ─── Stage: thesis left, Boundary Sigil right ────────────────────────────── */
+/*
+ * Quiet luxury: a near-borderless stage held by hairline registration marks
+ * at its corners, a faint film grain, and a slow violet glow behind the
+ * sigil. Detail is in the materials, not in more elements.
+ */
+
+.stage {
+  position: relative;
+  display: grid;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: clamp(1rem, 3vw, 2.5rem);
+  overflow: hidden;
+  border: 1px solid var(--home-hairline);
+  border-radius: var(--radius-md);
+  background:
+    radial-gradient(70% 90% at 82% 45%, var(--home-hero-tint), transparent 62%),
+    linear-gradient(180deg, var(--home-hero-bg-top), var(--home-hero-bg));
+  padding: clamp(0.875rem, 3.6svh, 2.5rem) clamp(0.875rem, 3vw, 3rem);
+  isolation: isolate;
+}
+
+/* Decorative layers sit at z-index -1: the stage is its own stacking context
+ * (isolation), so they paint above its background and below the content,
+ * and the content stays unpositioned so reveal panels anchor to the stage. */
+
+/* Registration marks: two hairlines at each corner. */
+.stage::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0.75rem;
+  --mark: var(--home-mark);
+  --len: 0.875rem;
+  background:
+    linear-gradient(var(--mark), var(--mark)) top left / var(--len) 1px no-repeat,
+    linear-gradient(var(--mark), var(--mark)) top left / 1px var(--len) no-repeat,
+    linear-gradient(var(--mark), var(--mark)) top right / var(--len) 1px no-repeat,
+    linear-gradient(var(--mark), var(--mark)) top right / 1px var(--len) no-repeat,
+    linear-gradient(var(--mark), var(--mark)) bottom left / var(--len) 1px no-repeat,
+    linear-gradient(var(--mark), var(--mark)) bottom left / 1px var(--len) no-repeat,
+    linear-gradient(var(--mark), var(--mark)) bottom right / var(--len) 1px no-repeat,
+    linear-gradient(var(--mark), var(--mark)) bottom right / 1px var(--len) no-repeat;
+  content: '';
+  pointer-events: none;
+}
+
+/* Film grain. */
+.stage::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  content: '';
+  mix-blend-mode: overlay;
+  opacity: var(--home-grain);
+  pointer-events: none;
+}
+
+.stageGlow {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  right: 4%;
+  width: min(52vw, 78svh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--home-glow), transparent);
+  filter: blur(18px);
+  pointer-events: none;
+  translate: 0 -50%;
+  animation: glowBreathe 9s ease-in-out infinite;
+}
+
+@keyframes glowBreathe {
+  0%, 100% { opacity: 0.7; scale: 0.96; }
+  50%      { opacity: 1;   scale: 1.04; }
+}
+
+/* The thesis sits on a card. Backgrounds, borders, and shadows only: a
+ * position, filter, or backdrop-filter here would make the card the
+ * containing block for the "What Noesis owns" panel instead of the stage. */
+.stageText {
+  min-width: 0;
+  max-width: 48rem;
+  border: 1px solid var(--home-card-border);
+  border-radius: 14px;
+  background: linear-gradient(180deg, var(--home-card-top), var(--home-card-bottom));
+  box-shadow:
+    inset 0 1px 0 var(--home-card-highlight),
+    var(--home-card-shadow);
+  padding: clamp(1.1rem, 4svh, 2.5rem) clamp(1.1rem, 2.8vw, 2.5rem);
+}
+
+/* Staggered focus-in on load. `backwards`, not `both`: holding the end frame
+ * would leave filter/translate set, making each child the containing block
+ * for the reveal panels inside it. */
+.stageText > * {
+  animation: heroIn 1s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+.stageText > :nth-child(2) { animation-delay: 80ms; }
+.stageText > :nth-child(3) { animation-delay: 200ms; }
+.stageText > :nth-child(4) { animation-delay: 300ms; }
+.stageText > :nth-child(5) { animation-delay: 380ms; }
+.stageText > :nth-child(6) { animation-delay: 460ms; }
+
+@keyframes heroIn {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    translate: 0 10px;
+  }
+}
+
+.heroEyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  margin: 0 0 clamp(0.75rem, 2.6svh, 1.5rem);
+  color: var(--home-violet-text);
+  font-family: var(--home-mono);
+  font-size: 0.6875rem;
+  font-weight: 400;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+}
+
+.heroEyebrow::before {
+  width: 2.25rem;
+  height: 1px;
+  flex: none;
+  background: linear-gradient(90deg, transparent, var(--home-violet));
+  content: '';
+}
+
+.heroTitle {
+  margin: 0 0 clamp(0.75rem, 2.6svh, 1.5rem);
+  color: var(--home-fg-strong);
+  font-family: var(--home-display);
+  font-size: clamp(2.2rem, min(4.9vw, 8.2svh), 5.1rem);
+  font-weight: 500;
+  letter-spacing: -0.022em;
+  line-height: 1;
+}
+
+.heroTitleLine {
+  display: block;
+}
+
+.heroTitleAccent {
+  color: var(--home-violet-text);
+  font-style: italic;
+  letter-spacing: -0.018em;
+}
+
+/* The record's full stop is the one ember mark in the hero. */
+.recordMark {
+  color: var(--home-ember);
+  font-style: normal;
+}
+
+.heroLead {
+  max-width: 32rem;
+  margin: 0 0 clamp(1rem, 3.2svh, 2rem);
+  color: var(--home-fg-muted);
+  font-size: clamp(0.9375rem, 1.95svh, 1.0625rem);
+  font-weight: 400;
+  line-height: 1.7;
+}
+
+.heroActions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* House button style: 5px corners, uppercase mono label. */
+.heroButtonPrimary,
+.heroButtonSecondary {
+  min-height: 44px;
+  border-radius: 5px;
+  padding: 0.75rem 1.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  font-family: var(--home-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.16em;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.heroButtonPrimary {
+  background: var(--home-violet-text);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    0 10px 30px -12px var(--home-violet);
+  color: var(--home-on-violet);
+  font-weight: 700;
+}
+
+.heroButtonPrimary:hover {
+  color: var(--home-on-violet);
+  background: var(--home-violet);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.3),
+    0 14px 36px -12px var(--home-violet);
+  transform: translateY(-1px);
+}
+
+.heroButtonSecondary {
+  border: 1px solid var(--home-border);
+  background: transparent;
+  color: var(--home-fg-muted);
+  font-weight: 600;
+}
+
+.heroButtonSecondary:hover {
+  border-color: var(--home-border-strong);
+  background: var(--home-violet-softer);
+  color: var(--home-fg-strong);
+  transform: translateY(-1px);
+}
+
+/* ─── Install: one quiet terminal line ────────────────────────────────────── */
+
+.install {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: clamp(0.75rem, 2.6svh, 1.5rem);
+  border: 1px solid var(--home-hairline);
+  border-radius: 9px;
+  background: var(--home-well);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.18);
+  padding: 0.3rem 0.3rem 0.3rem 0.9rem;
+}
+
+.installPrompt {
+  color: var(--home-violet);
+  font-family: var(--home-mono);
+  font-size: 0.85rem;
+}
+
+.installCommand {
+  min-width: 0;
+  flex: 1;
+  overflow-x: auto;
+  color: var(--home-fg);
+  cursor: text;
+  font-family: var(--home-mono);
+  font-size: 0.8125rem;
+  scrollbar-width: none;
+  user-select: all;
+  white-space: nowrap;
+}
+
+.pkgCopy {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  place-items: center;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: var(--home-violet-text);
+  cursor: pointer;
+  opacity: 0.7;
+  transition: opacity 0.15s ease, background 0.15s ease;
+}
+
+.pkgCopy:hover,
+.pkgCopy:focus-visible {
+  background: var(--home-violet-softer);
+  opacity: 1;
+}
+
+/* ─── Meta row: where it runs, and what it owns ───────────────────────────── */
+
+.heroMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-top: clamp(0.75rem, 2.4svh, 1.25rem);
+}
+
+.platforms {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.9rem;
+  margin: 0;
+  color: var(--home-fg-muted);
+  font-size: 0.78rem;
+}
+
+.platformsLabel {
+  color: var(--home-fg-subtle);
+  font-family: var(--home-mono);
+  font-size: 0.625rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.platform {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.platform svg {
+  color: var(--home-fg-subtle);
+}
+
+/* ─── Boundary Sigil ──────────────────────────────────────────────────────── */
+
+.stageSigil {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.sigil {
+  width: 100%;
+  /* As large as the stage allows in either direction. */
+  max-width: min(600px, 58svh);
+  height: auto;
+}
+
+.sigilBoundary {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: sigilSpin 150s linear infinite;
+}
+
+.sigilDashed {
+  fill: none;
+  stroke: var(--home-sigil-dim);
+  stroke-width: 1;
+  stroke-dasharray: 3 8;
+}
+
+.sigilTick {
+  stroke: var(--home-sigil-dim);
+  stroke-width: 1;
+}
+
+.sigilRing {
+  fill: none;
+  stroke: var(--home-sigil-ring);
+  stroke-width: 1;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  transform: rotate(-90deg);
+  animation: sigilDraw 1.3s cubic-bezier(0.55, 0, 0.15, 1) forwards;
+}
+
+/* Labels knock the ring line out beneath them via a background-colored stroke */
+.sigilLabel {
+  font-family: var(--home-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  fill: var(--home-fg-subtle);
+  stroke: var(--home-sigil-knockout);
+  stroke-width: 7px;
+  paint-order: stroke;
+  opacity: 0;
+  animation: sigilFade 0.9s ease 1.1s forwards;
+}
+
+.sigilNode {
+  fill: var(--home-violet);
+  opacity: 0;
+  animation: sigilFade 0.9s ease 1.35s forwards;
+}
+
+.sigilPulse {
+  fill: none;
+  stroke: var(--home-ember);
+  stroke-width: 1;
+  opacity: 0;
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: sigilPulse 5s ease-in-out 1.6s infinite;
+}
+
+.sigilCore {
+  fill: var(--home-ember);
+  opacity: 0;
+  animation: sigilFade 0.9s ease 1.2s forwards;
+}
+
+.sigilCenterLabel {
+  font-family: var(--home-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  fill: var(--home-fg-muted);
+  opacity: 0;
+  animation: sigilFade 0.9s ease 1.3s forwards;
+}
+
+@keyframes sigilDraw {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes sigilFade {
+  to { opacity: 1; }
+}
+
+@keyframes sigilSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@keyframes sigilPulse {
+  0%   { opacity: 0;    transform: scale(0.55); }
+  35%  { opacity: 0.55; }
+  70%  { opacity: 0;    transform: scale(1.25); }
+  100% { opacity: 0; }
+}
+
+/* ─── Reveals ─────────────────────────────────────────────────────────────── */
+/*
+ * Detail opens as a panel laid over the page at a higher z-index, never by
+ * pushing content down, so the page stays one screen. Each reveal is a
+ * native <details>: its summary stays in place and its panel is positioned
+ * over the stage. Closing simply uncovers what was underneath.
+ */
+
+.why > summary,
+.tile > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.why > summary::-webkit-details-marker,
+.tile > summary::-webkit-details-marker {
+  display: none;
+}
+
+.revealIcon {
+  flex: none;
+  transition: rotate 0.2s ease;
+}
+
+details[open] > summary .revealIcon {
+  rotate: 45deg;
+}
+
+.reveal {
+  position: absolute;
+  z-index: 30;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--home-border-strong);
+  border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--home-surface-elev) 94%, transparent);
+  box-shadow: var(--home-reveal-shadow);
+  padding: clamp(1rem, 3svh, 1.75rem) clamp(1rem, 2.4vw, 1.75rem);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  animation: revealIn 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes revealIn {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 35% 0 round var(--radius-md));
+    translate: 0 8px;
+  }
+}
+
+.revealClose {
+  position: absolute;
+  top: 0.625rem;
+  right: 0.625rem;
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--home-fg-subtle);
+  cursor: pointer;
+}
+
+.revealClose:hover {
+  background: var(--home-violet-softer);
+  color: var(--home-fg-strong);
+}
+
+.revealEyebrow {
+  margin: 0 0 0.75rem;
+  color: var(--home-violet-text);
+  font-family: var(--home-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.revealTitle {
+  margin: 0 0 0.6rem;
+  color: var(--home-fg-strong);
+  font-family: var(--home-display);
+  font-size: clamp(1.35rem, 3svh, 1.75rem);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.revealText {
+  margin: 0 0 1rem;
+  color: var(--home-fg-muted);
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.revealLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+}
+
+.revealLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--home-violet-text);
+  font-family: var(--home-mono);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.revealLink:hover {
+  color: var(--home-fg-strong);
+}
+
+/* "What Noesis owns": a quiet control in the meta row whose panel covers the
+ * sigil half of the stage. */
+
+.why {
+  flex: none;
+}
+
+.whySummary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--home-fg-subtle);
+  font-family: var(--home-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transition: color 0.15s ease;
+}
+
+.whySummary:hover,
+.why[open] > .whySummary {
+  color: var(--home-violet-text);
+}
+
+.whyPanel {
+  /* Sized to its content and centred in the stage, never taller than it. */
+  --why-inset: clamp(0.75rem, 3svh, 1.5rem);
+  inset-block: var(--why-inset);
+  right: clamp(0.75rem, 2vw, 1.5rem);
+  width: min(46%, 34rem);
+  height: fit-content;
+  max-height: calc(100% - 2 * var(--why-inset));
+  margin-block: auto;
+}
+
+.whyCopy {
+  margin: 0 0 1rem;
+  color: var(--home-fg);
+  font-family: var(--home-display);
+  font-size: clamp(1.2rem, 2.8svh, 1.6rem);
+  line-height: 1.35;
+}
+
+.whyCopy span {
+  color: var(--home-violet-text);
+}
+
+.whyPanel .revealTitle {
+  margin-top: clamp(0.75rem, 2.4svh, 1.5rem);
+  font-size: clamp(1.1rem, 2.4svh, 1.35rem);
+}
+
+/* ─── Band: four capabilities ─────────────────────────────────────────────── */
+
+.band {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid var(--home-hairline);
+  border-radius: var(--radius-md);
+  background: var(--home-surface);
+}
+
+/* Each tile anchors its own panel, which rises over the stage above it. */
+.tile {
+  position: relative;
+  min-width: 0;
+}
+
+.tile + .tile {
+  border-left: 1px solid var(--home-hairline);
+}
+
+.tileSummary {
+  display: grid;
+  height: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'tag icon'
+    'title icon';
+  align-items: center;
+  column-gap: 0.75rem;
+  row-gap: 0.2rem;
+  position: relative;
+  padding: clamp(0.7rem, 2svh, 1.2rem) clamp(0.875rem, 1.6vw, 1.4rem);
+  transition: background 0.2s ease;
+}
+
+/* A violet hairline draws across the top of a tile on hover and stays while open. */
+.tileSummary::before {
+  position: absolute;
+  top: -1px;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--home-violet), transparent);
+  content: '';
+  opacity: 0;
+  scale: 0.4 1;
+  transition: opacity 0.3s ease, scale 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.tileSummary:hover::before,
+.tile[open] > .tileSummary::before {
+  opacity: 1;
+  scale: 1 1;
+}
+
+/* The band's first child is its hidden heading, so count tiles by type. */
+.tile:first-of-type > .tileSummary {
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+}
+
+.tile:last-of-type > .tileSummary {
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+
+.tileSummary:hover {
+  background: var(--home-violet-softer);
+}
+
+.tile[open] > .tileSummary {
+  background: var(--home-violet-softer);
+}
+
+.tileTag {
+  grid-area: tag;
+  color: var(--home-violet-text);
+  font-family: var(--home-mono);
+  font-size: 0.625rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.tileTitle {
+  grid-area: title;
+  overflow: hidden;
+  color: var(--home-fg-strong);
+  font-family: var(--home-display);
+  font-size: clamp(1rem, 2.3svh, 1.25rem);
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tileSummary > .revealIcon {
+  grid-area: icon;
+  color: var(--home-fg-subtle);
+}
+
+.tilePanel {
+  bottom: calc(100% + var(--home-gap));
+  left: 0;
+  width: min(26rem, calc(200% + 1px));
+  max-height: calc(100svh - var(--home-nav) - 8rem);
+}
+
+/* The last tile opens toward the centre so its panel stays on screen. */
+.tile:last-of-type > .tilePanel {
+  right: 0;
+  left: auto;
+}
+
+/* ─── Narrow: one column, the sigil as a watermark behind the thesis ─────── */
+
+@media (max-width: 900px) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: hidden;
+  }
+
+  .stageSigil {
+    position: absolute;
+    z-index: -1;
+    top: 50%;
+    right: -12%;
+    width: min(70vw, 52svh);
+    opacity: 0.32;
+    pointer-events: none;
+    translate: 0 -50%;
+  }
+
+  .sigil {
+    max-width: none;
+  }
+
+  .stageText {
+    max-width: 48rem;
+  }
+
+  /* With one column, the panel covers the whole stage. */
+  .whyPanel {
+    --why-inset: clamp(0.5rem, 2svh, 1rem);
+    inset-inline: var(--why-inset);
+    width: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .stage {
+    padding: 0.625rem;
+  }
+
+  .stageText {
+    padding: clamp(1rem, 3svh, 1.5rem) 1.1rem;
+  }
+
+  .heroTitle {
+    font-size: clamp(1.75rem, 8.6vw, 2.6rem);
+  }
+
+  .band {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tile + .tile {
+    border-left: 0;
+  }
+
+  .tile:nth-of-type(even) {
+    border-left: 1px solid var(--home-border);
+  }
+
+  .tile:nth-of-type(n + 3) {
+    border-top: 1px solid var(--home-border);
+  }
+
+  .tile:first-of-type > .tileSummary,
+  .tile:last-of-type > .tileSummary {
+    border-radius: 0;
+  }
+
+  /* Panels span the band instead of hanging off a half-width tile. */
+  .tile {
+    position: static;
+  }
+
+  .tilePanel,
+  .tile:last-of-type > .tilePanel {
+    right: 0;
+    left: 0;
+    width: auto;
+  }
+
+  .installCommand {
+    font-size: 0.75rem;
+  }
+
+  .heroButtonPrimary,
+  .heroButtonSecondary {
+    min-height: 40px;
+    padding: 0.65rem 0.85rem;
+    letter-spacing: 0.1em;
+  }
+
+  .heroEyebrow {
+    letter-spacing: 0.16em;
+  }
+
+  /* Half-width tiles: the icon moves up beside the tag so the title gets
+   * the full width instead of truncating. */
+  .tileSummary {
+    grid-template-areas:
+      'tag icon'
+      'title title';
+    padding-inline: 0.875rem;
+  }
+
+  .tileTitle {
+    white-space: normal;
+  }
+}
+
+/* Phones too narrow for the whole install command: fade its right edge so it
+ * reads as continuing (it scrolls, and the copy button copies all of it). */
+@media (max-width: 460px) {
+  .installCommand {
+    -webkit-mask-image: linear-gradient(to right, #000 78%, transparent);
+    mask-image: linear-gradient(to right, #000 78%, transparent);
+  }
+}
+
+/* Narrow phones: trim the outer frames so the card keeps its measure. */
+@media (max-width: 400px) {
+  .shell {
+    --home-gutter: 0.625rem;
+  }
+
+  .stage {
+    padding: 0.5rem;
+  }
+
+  .stageText {
+    padding-inline: 0.95rem;
+  }
+
+  .heroLead {
+    font-size: 0.9rem;
+    line-height: 1.55;
+  }
+
+  .heroEyebrow {
+    font-size: 0.625rem;
+    letter-spacing: 0.12em;
+  }
+
+  .heroEyebrow::before {
+    display: none;
+  }
+
+  .heroMeta {
+    gap: 0.5rem 0.75rem;
+  }
+
+  .platformsLabel,
+  .whySummary {
+    letter-spacing: 0.08em;
+  }
+}
+
+/* The narrowest phones: the GitHub button and the platform names collapse to
+ * their icons (the text stays for screen readers) so each row fits on one line. */
+@media (max-width: 379px) {
+  .compactLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .heroButtonSecondary {
+    padding-inline: 0.85rem;
+  }
+
+  .platforms {
+    gap: 0.35rem 0.7rem;
+  }
+
+  .platform svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+/* Short screens: tighten the vertical rhythm before anything has to scroll. */
+@media (max-height: 700px) {
+  .homeMain {
+    padding-bottom: 0.5rem;
+  }
+
+  .stage {
+    padding-block: clamp(0.875rem, 3svh, 1.75rem);
+  }
+
+  .heroEyebrow,
+  .heroTitle {
+    margin-bottom: clamp(0.5rem, 1.8svh, 1rem);
+  }
+
+  .heroLead {
+    margin-bottom: clamp(0.75rem, 2.4svh, 1.25rem);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+
+  .install {
+    margin-top: clamp(0.5rem, 1.8svh, 1rem);
+    padding-block: 0.3rem;
+  }
+
+  .heroMeta {
+    margin-top: 0.375rem;
+  }
+}
+
+/* ─── Motion ──────────────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .sigilBoundary,
+  .sigilPulse {
+    animation: none;
+  }
+
+  .sigilRing {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+
+  .sigilLabel,
+  .sigilNode,
+  .sigilCore,
+  .sigilCenterLabel {
+    animation: none;
+    opacity: 1;
+  }
+
+  .sigilPulse {
+    opacity: 0;
+  }
+
+  .reveal,
+  .stageText > *,
+  .stageGlow {
+    animation: none;
+  }
+
+  .tileSummary::before {
+    transition: none;
+  }
+
+  .revealIcon {
+    transition: none;
+  }
+
+  .heroButtonPrimary,
+  .heroButtonSecondary {
+    transition-property: background, border-color, color, opacity;
+  }
+
+  .heroButtonPrimary:hover,
+  .heroButtonSecondary:hover {
+    transform: none;
+  }
+}
