@@ -82,3 +82,34 @@
     display: none;
   }
 }
+
+/* Diagrams drawn from ```mermaid blocks, and screenshots. */
+.noesis-diagram {
+  display: flex;
+  justify-content: center;
+  margin: 1.5rem 0;
+  padding: 1.25rem 1rem;
+  overflow-x: auto;
+  border: 1px solid var(--color-fd-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-fd-card);
+}
+.noesis-diagram svg {
+  max-width: 100%;
+  height: auto;
+}
+.noesis-diagram-source {
+  margin: 1.5rem 0;
+  padding: 1rem;
+  overflow-x: auto;
+  border: 1px solid var(--color-fd-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-fd-card);
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+.prose img[src*="editor"] {
+  border: 1px solid var(--color-fd-border);
+  border-radius: var(--radius-lg);
+}

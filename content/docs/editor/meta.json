@@ -1,0 +1,7 @@
+{
+  "title": "Editor",
+  "description": "The desktop editor",
+  "root": true,
+  "icon": "LuPanelsTopLeft",
+  "pages": ["---Use---", "first-decision", "drafts", "decisions", "history", "window", "---Understand---", "architecture", "boundary", "troubleshooting"]
+}

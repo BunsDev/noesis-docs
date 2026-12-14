@@ -1,0 +1,61 @@
+---
+title: Boundary
+description: What the editor's window can reach, where decisions and files are kept, and what the editor does not protect.
+---
+
+The editor is a single-user local tool. Its window is given one way to ask for work and one permission, and every decision is made by the core.
+
+## What the window can do
+
+| Capability | Granted | Detail |
+| --- | --- | --- |
+| Call the host | One command | `noesis` with one of ten [operations](/docs/editor/architecture#host-operations). An unknown operation is refused. |
+| Window permissions | One | `core:window:allow-start-dragging`, so the title bar the interface draws can move the window |
+| Plugins | None | No filesystem, dialog, shell, opener, or clipboard plugin is installed |
+| Network | None | The content security policy limits connections to the window's own IPC |
+| Scripts, styles, fonts, images | The bundle only | No inline scripts or styles, no evaluation, no frames, no form posts |
+| Read files | Only ones you pick | **Import a file** and **Verify a record file** use the WebView's own file chooser |
+| Write files | One folder | `export` writes into the downloads folder |
+
+## Exports
+
+`export` is the only operation that writes a file outside the ledger.
+
+- The name must be a plain file name of at most 80 characters, made of letters, digits, `.`, `_`, and `-`, not starting with a dot, and ending in `.json`, `.noe`, `.md`, or `.txt`. A path separator is not allowed, so the name cannot point at another folder.
+- An existing file is never replaced. A taken name gets a `-1` to `-99` suffix.
+- Contents must be text of at most 8 MiB. A file that cannot be written whole is removed.
+
+## Untrusted input
+
+Program text, reports, and record files are untrusted. The core parses them and enforces its [limits](/docs/language/limits). A report is limited to 64 KiB and a record file to 1 MiB before it is parsed.
+
+Everything the interface renders from them, including file names, diagnostics, and record fields, is escaped before it reaches the page. That includes a record's status: a record that fails verification is still shown, so its fields are not assumed to be what the core wrote.
+
+Checks run as WebAssembly with no imports and a fuel limit, exactly as they do under the CLI. See [Sandbox](/docs/runtime/sandbox).
+
+## Where things are kept
+
+| What | Where | Notes |
+| --- | --- | --- |
+| Decisions | `ledger.sqlite` in the application data directory. On macOS: `~/Library/Application Support/dev.opencoven.noesis.editor/` | Plaintext and append-only. The same format as the CLI and the workbench. |
+| Files you edit | The window's local storage | Not on disk until exported. Up to 40 files. |
+| Settings | The window's local storage | Type size, sidebar width, sidebar open or collapsed |
+| Exports | Your downloads folder | The notice after exporting shows the full path |
+
+To use another ledger, set `NOESIS_DB` before starting. This shares the history of a CLI ledger:
+
+```sh
+NOESIS_DB="$PWD/.noesis/ledger.sqlite" npm run editor
+```
+
+**About** in the status bar shows the path in use. See [Ledger](/docs/runtime/ledger) for the format and what every open does.
+
+## What the editor does not provide
+
+- **No encryption.** The ledger and the workspace are plaintext. A record contains the full program and evidence.
+- **No operating-system sandbox.** The boundary above is the application's own configuration.
+- **No multi-user separation.** Anyone who can use your account can read the ledger and the workspace.
+- **No signing.** [Verification](/docs/runtime/verification) checks that a record is internally consistent. It does not establish who made it or that the report's facts are true.
+- **No signed build.** The editor runs from source and is not notarized.
+
+The general limits of Noesis apply as well: see [Scope and trust](/docs/guide/scope-and-trust) and [Security](/docs/reference/security).

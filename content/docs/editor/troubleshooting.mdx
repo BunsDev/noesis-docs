@@ -1,0 +1,68 @@
+---
+title: Troubleshooting
+description: Common problems when building and using the desktop editor, and what version 0.0.1 leaves out.
+---
+
+## Starting
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `error: no such command: tauri` | The Tauri CLI is not installed. Run `cargo install tauri-cli --version "^2" --locked`. |
+| The first start takes several minutes | The desktop toolkit is compiling. Later starts take seconds. |
+| The build fails on a missing system library | Install the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system. |
+| The decision pane reads **Host not connected** | The page was opened in a browser. Start it with `npm run editor`. |
+| The status bar reads **not connected** | The host did not answer. Read the terminal that started the editor. The usual cause is a ledger that could not be opened. |
+
+A healthy start prints one line in the terminal:
+
+```text
+Noesis Editor  interface connected  ledger <path>
+```
+
+## Drafts and decisions
+
+| Symptom | Cause and fix |
+| --- | --- |
+| **Draft needs a fix** with a line number | The program does not parse or type-check. Select the message to jump to the line. See [Diagnostics](/docs/language/diagnostics). |
+| **Draft needs a fix** with no line number | The report is valid JSON but does not match the program's inputs. The message names the fact. See [Reports](/docs/language/reports). |
+| The buttons are disabled | The draft has a mistake, or a decision is being recorded. |
+| A decision was recorded as `skipped` | The program's condition was false for that report. The toolbar says so before you record. |
+| **Fork evidence** is disabled | No saved decision is open, or the open one has status `unknown`. See [Recovery](/docs/runtime/recovery). |
+| The program cannot be edited | You are in a fork, where the program is locked to the parent's. Choose **Leave the fork**. |
+| A file cannot be named `fork.noe` or `fork.json` | Those names belong to the current fork. Choose another name. |
+| **Could not complete this request. Consult history before retrying.** | A ledger error. Check that the ledger file is writable, then look at run history before recording again: the attempt may have been saved. |
+
+## History and files
+
+| Symptom | Cause and fix |
+| --- | --- |
+| A decision made with the CLI is not listed | The editor uses its own ledger unless [`NOESIS_DB`](/docs/editor/boundary#where-things-are-kept) is set. |
+| Run history reads **could not be read** | The ledger did not answer, or a row failed its integrity check. Nothing is listed until it can be read. Check it with `noesis history --db <path>`. See [Ledger](/docs/runtime/ledger#reads-check-integrity). |
+| An older decision is not listed | Run history shows the 50 newest. Use [`noesis show`](/docs/cli/inspect) with the ID. |
+| An exported file is missing | Exports go to the downloads folder. A repeated export gets a `-1` suffix instead of replacing the first. |
+| **This record did not verify** | The file was changed after export, was cut short, or is not a Noesis record. See [Verification](/docs/runtime/verification). |
+| The workspace is empty after a reinstall | Files live in the application's local storage. Export a copy from **Settings** before removing the application's data. |
+| **Local storage is unavailable or full** | The workspace could not be saved. Export a copy from **Settings**, or one file with **Export the open file** in quick actions, then remove files you no longer need. |
+
+## The window
+
+| Symptom | Cause and fix |
+| --- | --- |
+| The window cannot be dragged | Drag the empty part of the title bar, to the right of the workspace name. |
+| The sidebar is gone | It is collapsed. Press Cmd/Ctrl + B, or use the toggle beside the window controls. |
+| Empty space at the left of the title bar in full screen | The space is reserved for the window controls, which macOS hides in full screen. |
+
+## Not in 0.0.1
+
+| Missing | Until then |
+| --- | --- |
+| Opening and saving files in place on disk | Import files, and export the record or the workspace |
+| Model proposals | Use the CLI's [optional model proposals](/docs/optional/model-proposals) |
+| A light presentation | One dark presentation |
+| Paging through older history | `noesis history` and `noesis show` |
+| Hiding the macOS window controls while the sidebar is collapsed | They stay, and the header starts past them |
+| The overlay title bar on Linux | Linux keeps its system title bar, and Linux builds are untested |
+| Windows | Not supported by the core |
+| A packaged, signed application | Run from source |
+
+For problems with the core, the CLI, or the workbench, see the main [Troubleshooting](/docs/reference/troubleshooting) page.

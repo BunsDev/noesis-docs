@@ -1,0 +1,97 @@
+---
+title: Decisions
+description: Grant or withhold one assessment, fork a saved decision with new evidence, and compare two records in the desktop editor.
+---
+
+Recording a decision is the only thing the editor writes to the ledger. The grant is the only thing the editor decides. The core decides everything else.
+
+## Two buttons
+
+| Button | Shortcut | Records |
+| --- | --- | --- |
+| **Allow & run** | Cmd/Ctrl + Enter | An attempt with the grant. If the draft is eligible, the declared checks run and the receipt is `passed` or `failed`. |
+| **Record denial** | Cmd/Ctrl + Shift + Enter | The same request without the grant. No check runs and the receipt is `denied`. |
+
+Both are disabled while the draft has a mistake. Before sending, the editor previews the draft once more and records exactly that draft, so a decision is never made from a stale preview.
+
+One press records one decision. While a decision is being recorded the buttons and the fork controls are disabled, and a held shortcut does not repeat. This matters because the ledger is append-only: a duplicate cannot be removed.
+
+The grant is sent as an explicit true or false for that one attempt. Nothing in the program or the report can supply it, and none is remembered: the next draft, and every fork, starts with no grant.
+
+## How a decision ends
+
+```mermaid
+flowchart TD
+  start(["Draft: program + report"]) --> guard{"Program condition true?"}
+  guard -- no --> skipped["skipped"]
+  guard -- yes --> grant{"Grant given for this attempt?"}
+  grant -- "no: Record denial" --> denied["denied"]
+  grant -- "yes: Allow & run" --> prepare{"Wasm module compiled<br/>and validated?"}
+  prepare -- no --> blocked["blocked"]
+  prepare -- yes --> exec{"Execution completed and<br/>matches the reference?"}
+  exec -- no --> unknown["unknown"]
+  exec -- yes --> checks{"Every check true?"}
+  checks -- yes --> passed["passed"]
+  checks -- no --> failed["failed"]
+```
+
+A draft whose condition is false is recorded as `skipped` whichever button you choose. The toolbar says so before you record. See [Statuses](/docs/runtime/statuses) for the six outcomes and their reasons.
+
+## After recording
+
+The window changes from the draft to the saved decision:
+
+- The inspector reads **Saved decision**, with the status and the number of checks passed.
+- A banner in the decision pane names the record and offers **Fork evidence** and **Open in editor**.
+- The decision is counted in the status bar and appears at the top of [run history](/docs/editor/history).
+
+Editing a file that belongs to the draft, or choosing **Return to the draft** at the right of the decision pane's tabs, goes back to the live preview. The saved decision stays in the ledger.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Draft
+  Draft --> NeedsFix: the program or report has a mistake
+  NeedsFix --> Draft: fixed
+  Draft --> Saved: Allow & run, or Record denial
+  Saved --> Draft: edit a draft file, or Return to the draft
+  Saved --> Fork: Fork evidence
+  Fork --> Saved: decide the grant
+  Fork --> Draft: Leave the fork
+  Saved --> Saved: open another decision
+```
+
+## Fork evidence
+
+A fork asks what would change if one fact were different.
+
+1. Open a saved decision and choose **Fork evidence**.
+2. The editor writes the parent's program to `fork.noe`, which is read only, and the parent's evidence to `fork.json`, and opens the evidence. The toolbar shows **Fork of** and the parent's ID.
+3. Change the evidence.
+4. Choose **Allow & run** or **Record denial**.
+
+In a fork the program cannot be changed: the **Program** menu is disabled and the editor sends the parent's source. The core also refuses a fork whose program differs from its parent's. The fork does not inherit the parent's grant.
+
+**Leave the fork** in the banner, or the cross on the toolbar chip, returns to an ordinary draft. The two files stay in the workspace.
+
+A decision whose status is `unknown` cannot be forked. See [Recovery](/docs/runtime/recovery).
+
+## Changes
+
+After a fork is recorded, the decision pane opens on **Changes**, comparing the fork with its parent.
+
+![Editor: a failed fork compared with its parent](/editor/fork-changes.png)
+
+| Rows | Shown |
+| --- | --- |
+| **Fact** | Each input whose value differs |
+| **Belief** | Each derived belief whose value differs |
+| **Record** | Revision, planner, proposal, grant, and status, always, with an arrow where they differ |
+| **Check** | Each check whose result differs: `pass`, `fail`, or `no result` |
+
+**Compared with** at the top of the tab compares the open decision with any other one in recent history. Two records can be compared only when they used the same program.
+
+## Open in editor
+
+**Open in editor** on a saved decision copies its program and evidence into the workspace as `run-<id>.noe` and `run-<id>.json` and opens them as an ordinary draft. Unlike a fork, this draft has no parent and its program can be edited.
+
+If you have edited an earlier copy of the same decision, the editor keeps it and opens a new pair with `-2` added to the name.
