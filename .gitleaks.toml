@@ -1,0 +1,23 @@
+[extend]
+useDefault = true
+
+# The committed .npmrc holds only package-manager settings. A registry
+# credential written into it literally is blocked. An environment reference
+# such as ${NPM_TOKEN} is allowed.
+[[rules]]
+id = "npmrc-credential"
+description = "Registry credential in an npm configuration file"
+regex = '''(?i)_(?:authToken|auth|password)\s*=\s*[^\s$]'''
+path = '''(^|/)\.npmrc$'''
+
+# The records page shows the request key of the shipped patch example. It is a
+# deterministic SHA-256 digest of public example data, not a credential.
+# Limit the exception to this rule, path and exact value.
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+condition = "AND"
+paths = ['(^|/)content/docs/runtime/records\.mdx$']
+regexTarget = "secret"
+regexes = ['^63f92501c20b361ab0aba3fdfa60ec8c568ba5a0f94b125bef1af66b99644599$']
