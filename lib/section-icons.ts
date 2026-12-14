@@ -7,6 +7,7 @@ export const sectionIcons: Record<string, IconName> = {
   language: 'brackets-curly-duotone',
   cli: 'terminal-window-duotone',
   workbench: 'app-window-duotone',
+  editor: 'sidebar-simple-duotone',
   runtime: 'cpu-duotone',
   sdk: 'package-duotone',
   api: 'plugs-connected-duotone',

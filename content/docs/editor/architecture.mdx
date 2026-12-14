@@ -1,0 +1,136 @@
+---
+title: Architecture
+description: The editor's three layers, the path of one decision, the host operations, and how the interface is tested against the real engine.
+---
+
+The editor adds no behaviour to Noesis. It is a window around the same core the CLI and the workbench use, with one narrow channel between the interface and the host.
+
+## Three layers
+
+```mermaid
+flowchart TB
+  subgraph window["Window (system WebView)"]
+    direction LR
+    ui["index.html · app.js · styles.css"]
+    ws[("Workspace files<br/>local storage")]
+    ui <--> ws
+  end
+  subgraph host["Host process (Rust)"]
+    direction LR
+    cmd["Shell<br/>one command: noesis(op, input)"]
+    eng["Engine<br/>dispatch"]
+    core["noesis-core<br/>language · compiler · runtime · ledger"]
+    cmd --> eng --> core
+  end
+  window -- "invoke('noesis', { op, input })<br/>returns JSON or a diagnostic" --> host
+  host <--> db[("ledger.sqlite<br/>append-only")]
+  host -- "export only" --> dl[/"Downloads folder"/]
+```
+
+| Layer | Source | Responsibility |
+| --- | --- | --- |
+| Interface | `apps/editor/ui` | Edits text, holds the workspace, asks the host, and renders the answer. It decides nothing except the grant. |
+| Shell | `apps/editor/src-tauri/src/lib.rs` | Opens the window and the ledger, and registers the one command. |
+| Engine | `apps/editor/src-tauri/src/engine.rs` | Maps each operation to the core, shapes the result, and guards exports. It has no dependency on the window toolkit. |
+| Core | `crates/core` | Parsing, planning, compilation, execution, verification, and the ledger. See [Architecture](/docs/guide/architecture). |
+
+The interface is three static files with no dependencies and no build step. The editor is its own Cargo workspace, so building the rest of Noesis does not compile the desktop toolkit.
+
+## One decision
+
+A preview and a recorded decision take the same path through the core. A preview stops after planning and writes nothing.
+
+```mermaid
+sequenceDiagram
+  actor You
+  participant UI as Interface
+  participant Host as Engine
+  participant Core as noesis-core
+  participant Ledger as ledger.sqlite
+
+  You->>UI: edit the program or the report
+  UI->>Host: preview { source, evidence }
+  Host->>Core: parse, bind, plan, propose
+  Core-->>Host: plan, or a diagnostic with line and column
+  Host-->>UI: preview (nothing recorded)
+  You->>UI: Allow & run, or Record denial
+  UI->>Host: run { source, evidence, granted, parent? }
+  Host->>Core: run
+  Core->>Ledger: begin the attempt
+  Core->>Core: compile to Wasm, validate, execute (only when granted and eligible)
+  Core->>Ledger: finish with the receipt
+  Host->>Core: verify the record, compare with its parent
+  Host-->>UI: { record, diff, validation }
+  UI-->>You: Overview, Trace, Changes
+```
+
+The attempt is reserved in the ledger before anything executes, as it is for every surface. See [Ledger](/docs/runtime/ledger#reservation-before-execution).
+
+## Host operations
+
+The interface makes one kind of call: the `noesis` command with an operation name and an input. A success is JSON. A failure is a diagnostic with a `message`, a `phase`, and, where known, a `line` and `column`.
+
+| Operation | Input | Result |
+| --- | --- | --- |
+| `about` | none | The editor version, the engine string, and the ledger and export paths |
+| `examples` | none | The seven shipped files |
+| `check` | `source` | What the program declares, its module size and digest, and a report template |
+| `preview` | `source`, `evidence` | The plan and the rule planner's proposal. Records nothing. |
+| `run` | `source`, `evidence`, `granted`, optional `parent` and `id` | The record, its comparison with the parent, and its verification |
+| `history` | none | The 50 newest rows |
+| `open` | `id` | The record, its comparison with the parent, and its verification |
+| `compare` | `a`, `b` | The differences between two records |
+| `verify` | `record` | Whether the record is consistent |
+| `export` | `name`, `contents` | The path of the file written |
+
+Three rules hold for every call:
+
+- `granted` must be a true or false value. The engine refuses a `run` without it, so a grant is never implied.
+- `evidence` is sent as the text of the report file, up to 64 KiB. That is how a JSON mistake comes back with its line and column.
+- A storage failure is reported without internal detail, with the advice to consult history before retrying, because the attempt may have been saved.
+
+An unknown operation is refused.
+
+### Diagnostic phases
+
+| Phase | Meaning | The interface points at |
+| --- | --- | --- |
+| `source` | The program does not parse or type-check | The program, at its line and column |
+| `json` | The report or a record file is not valid JSON | The report, at its line and column |
+| `binding`, `validation` | The report does not match the program's inputs, or breaks a limit | The report as a whole |
+| `storage` | The ledger could not be read or written | Nothing |
+| `lookup` | No saved decision has that ID | Nothing |
+| `export` | The file could not be written | Nothing |
+
+## How it is tested
+
+```mermaid
+flowchart TB
+  t1["Engine tests<br/>cargo test"] --> d["Engine dispatch"]
+  pw["Interface check<br/>headless Chromium, stand-in IPC"] --> br["bridge"] --> d
+  wv["Desktop app<br/>system WebView, window IPC"] --> cmd["noesis command"] --> d
+  d --> core["noesis-core"]
+```
+
+| Layer | Command | What it proves |
+| --- | --- | --- |
+| Engine | `npm run editor:test` | Each operation's result and refusals, against an in-memory ledger and a temporary export folder |
+| Interface with engine | `npm run editor:check` | The journeys a person takes through the real interface and the real dispatcher, and the shell's geometry |
+| Native window | A person | Rendering in the system WebView, window dragging, and full screen |
+
+The interface check replaces only the transport. The page's IPC function posts each call to the test's own server, which passes it to a small program that calls the same dispatcher as the desktop app. Command name, argument shape, results, and diagnostics are the ones the application uses. The check fails on any page error.
+
+Neither automated layer opens the native window.
+
+## Design choices
+
+| Choice | Reason | Cost |
+| --- | --- | --- |
+| One command with an operation name | The whole boundary is one list, and an unknown operation is refused in one place | No per-operation permission |
+| No bundler, no packages in the interface | Nothing to build or install, and the files are readable as they ship | One long script with hand-written rendering |
+| No plugins | The window cannot do what the product does not need | Exports go to one fixed folder |
+| Workspace in local storage | Needs no permission and is enough for trying the language | Files are not on disk until exported |
+| The preview asks the core every time | The interface cannot drift from the language | One host call per pause in typing |
+| A fork keeps the parent's program in state | Editing or deleting `fork.noe` cannot change what is sent | None |
+
+The repository's [editor notes](https://github.com/BunsDev/noesis/blob/main/docs/EDITOR.md) cover each decision in more depth.

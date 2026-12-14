@@ -1,0 +1,106 @@
+---
+title: Window
+description: The editor's shell, its keyboard shortcuts, quick actions, and settings.
+---
+
+The window follows the OpenCoven desktop shell used by Psyche Build. The sidebar sits directly on the canvas, and the workspace is one raised card that holds the header, the panes, and the status bar.
+
+## Layout
+
+```text
+┌───────────────────────────┬─────────────────────────────────────────────────────────┐
+│ ● ● ●  [toggle]   [</>|↺] │ Decisions  patch.noe                                    │ title bar
+├───────────────────────────┼──────────────────────────────────────────┬──────────────┤
+│ [ + New file            ] │ PROGRAM [..] → EVIDENCE [..]   Deny | Allow & run       │ toolbar
+│                           ├──────────────────────────────────────────┼──────────────┤
+│ ▾ DECISIONS             8 │ patch.noe   patch.json   +               │ Draft preview│
+│   ├─ patch.noe            │                                          │ 3 checks     │
+│   ├─ patch.json           │   the program or report being edited     │ Proposal     │
+│   ├─ regression.json      │                                          │ Host grant   │
+│   └─ README.md            │ Ln 1, Col 1                  path · lines│ Wasm         │
+│                           ├──────────────────────────────────────────┤              │
+│   Import a file           │ Overview   Trace   Changes               │ Decision path│
+│                           │                                          │ Environment  │
+│                           │   the preview, or the saved decision     │ Fork evidence│
+├───────────────────────────┼──────────────────────────────────────────┴──────────────┤
+│ Settings               ⌘, │ ENGINE ● noesis/0.1 │ LEDGER … │ DECISIONS 4 │ STATE …  │ status bar
+└───────────────────────────┴─────────────────────────────────────────────────────────┘
+  sidebar, on the canvas      workspace, one raised card
+```
+
+| Area | What it holds |
+| --- | --- |
+| Title bar, left | The macOS window controls, the sidebar toggle, and the switch between the editor and run history |
+| Title bar, right | The workspace name and a chip naming the open file. The empty part drags the window. |
+| Sidebar | **New file**, the workspace's files as a tree with the open file marked, **Import a file**, and **Settings** |
+| Toolbar | The program and report that make up the draft, whether it is eligible, and the two ways to decide the grant |
+| Editor pane | Open files as tabs, the text, and a footer with the cursor position and any diagnostic |
+| Decision pane | **Overview**, **Trace**, and **Changes** for the draft preview or the open saved decision |
+| Inspector | Status, checks, the decision path, the environment, and **Fork evidence** |
+| Status bar | Whether the engine is connected, the ledger file, the number of decisions, and what the window is showing |
+
+## The sidebar
+
+- **Collapse** it with the toggle beside the window controls, or with Cmd/Ctrl + B. The card then takes the whole window.
+- **Resize** it by dragging its right edge, between 220 and 420 pixels.
+
+Both are remembered between starts.
+
+![Editor: the sidebar collapsed, with the workspace card filling the window](/editor/collapsed.png)
+
+## Keyboard shortcuts
+
+| Action | Shortcut |
+| --- | --- |
+| Allow & run | Cmd/Ctrl + Enter |
+| Record denial | Cmd/Ctrl + Shift + Enter |
+| Quick actions | Cmd/Ctrl + K |
+| Toggle the sidebar | Cmd/Ctrl + B |
+| Settings | Cmd/Ctrl + , |
+| Save the workspace now | Cmd/Ctrl + S |
+| Editor | Alt + 1 |
+| Run history | Alt + 2 |
+| Indent | Tab |
+| Shortcut list | ? |
+| Close a dialog | Escape |
+
+The workspace also saves itself shortly after every change. The status bar reads **Saved locally** when it has.
+
+## Quick actions
+
+Cmd/Ctrl + K opens a palette with every command, including those that have no button of their own.
+
+![Editor: the quick actions palette](/editor/quick-actions.png)
+
+| Action | What it does |
+| --- | --- |
+| Allow & run the draft, Record a denial | [Decide the grant](/docs/editor/decisions) |
+| Fork the open decision | Start a [fork](/docs/editor/decisions#fork-evidence) |
+| Record the three demo decisions | A pass, a failed fork, and a denial, after a confirmation |
+| New report from this program | A [report template](/docs/editor/drafts#starting-a-report-from-a-program) from the program's inputs |
+| Create a new file | A program, a report, or a note |
+| Verify a record file, Export the open record, Export the open file | See [History](/docs/editor/history#export) |
+| Inspect the trace, Go to the editor, Browse run history | Navigation |
+| Toggle the sidebar, Rename the workspace, Open settings | The window |
+| Keyboard shortcuts, About the editor | Reference |
+
+Type to filter, move with the arrow keys, and press Enter.
+
+## Settings
+
+Cmd/Ctrl + , or the row at the foot of the sidebar.
+
+![Editor: the settings dialog](/editor/settings.png)
+
+| Setting | Effect |
+| --- | --- |
+| Workspace name | The name in the title bar and in export file names |
+| Editor type size | 12 to 16 pixels |
+| Keep a copy | Exports every file and the settings to the downloads folder |
+| Restore the examples | Adds the shipped programs and reports again. If you changed any of them, it names those files and asks before replacing them. |
+
+The editor ships one dark presentation.
+
+## About
+
+**About** in the status bar shows the editor's version, the engine string, and the full path of the ledger in use.

@@ -1,0 +1,102 @@
+---
+title: First decision
+description: Preview a draft, grant one assessment, read the trace, fork the evidence, and record a denial in the desktop editor.
+---
+
+This walkthrough uses the patch example the editor opens on. It records three decisions: a pass, a failed fork of it, and a denial. Allow about five minutes.
+
+Start the editor with `npm run editor`. See [Open it](/docs/editor#open-it) if it has not been built yet.
+
+<Steps>
+
+<Step>
+
+### Read the preview
+
+The editor opens with `patch.noe` as the program and `patch.json` as the report. The decision pane under the editor previews the result as you type. Nothing is recorded yet.
+
+![Editor: a draft preview with three checks declared, the proposal to assess, and the grant pending](/editor/draft.png)
+
+- The toolbar reads **Eligible to assess**: the program's condition is true for this report.
+- **Overview** lists the view fields, the derived beliefs, and the declared checks as `pending`.
+- The decision path on the right shows eligibility and the proposal resolved. The host grant, execution, and receipt are still open.
+
+</Step>
+
+<Step>
+
+### Allow one assessment
+
+Choose **Allow & run**, or press Cmd/Ctrl + Enter.
+
+The core compiles each check to WebAssembly, runs it, and writes an attempt and a receipt to the ledger. The inspector changes to **Saved decision** with status **Passed** and `3 / 3` checks.
+
+![Editor: a saved decision with three of three checks passed](/editor/passed.png)
+
+</Step>
+
+<Step>
+
+### Read the trace
+
+Open **Trace** in the decision pane.
+
+![Editor: the trace of a saved decision, with the decision path, the consistency check, and five digests](/editor/trace.png)
+
+- **Decision path** lists the seven steps from eligibility to receipt.
+- **Consistency check** is the result of replaying the record when it was opened. `matched` means the digests, the plan, the module, and the checks agree with what was recorded.
+- **Provenance** gives the SHA-256 digests of the program, the evidence, the module, the attempt, and the receipt.
+
+</Step>
+
+<Step>
+
+### Change one fact
+
+Choose **Fork evidence**. The editor opens `fork.json`, a copy of the parent's evidence, and locks the program to the parent's.
+
+Change `"passed": 12` to `"passed": 11`, then choose **Allow & run**. A fork starts with no grant, so it needs its own.
+
+The decision pane opens on **Changes**:
+
+![Editor: a failed fork compared with its parent, with one fact, one belief, and one check changed](/editor/fork-changes.png)
+
+One fact changed, one belief followed it, and one check moved from pass to fail. The parent is not modified.
+
+</Step>
+
+<Step>
+
+### Record a denial
+
+Open `patch.noe` in the sidebar to return to the original draft, then choose **Record denial**, or press Cmd/Ctrl + Shift + Enter.
+
+The same request is recorded with the grant withheld. The status is **Denied**, no module is compiled, and every check reads `not run`.
+
+</Step>
+
+<Step>
+
+### Review the ledger
+
+Choose the second button in the title-bar switch, or press Alt + 2.
+
+![Editor: run history listing a skipped, a denied, a failed, and a passed decision](/editor/history.png)
+
+Each row is one attempt with its receipt. Select a row to reopen it.
+
+</Step>
+
+</Steps>
+
+## The same three decisions in one step
+
+Open quick actions with Cmd/Ctrl + K and choose **Record the three demo decisions**. The editor asks first, because the ledger is append-only, then records the same pass, failed fork, and denial as [`noesis demo`](/docs/cli/demo) and opens the fork.
+
+The shipped `regression.json` report changes two facts, so that fork shows two changed facts, two changed beliefs, and two changed checks.
+
+## Next
+
+- [Drafts](/docs/editor/drafts) for writing your own program and report.
+- [Statuses](/docs/runtime/statuses) for what each of the six outcomes means.
+- [Verification](/docs/runtime/verification) for what the consistency check does and does not establish.

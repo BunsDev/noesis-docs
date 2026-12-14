@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "product": "Noesis",
   "version": "0.2.0",
-  "scope": "Documentation for the Noesis language, native CLI, decision runtime, local workbench, Node SDK, and loopback HTTP API.",
+  "scope": "Documentation for the Noesis language, native CLI, decision runtime, local workbench, desktop editor, Node SDK, and loopback HTTP API.",
   "sourceRepo": "BunsDev/noesis",
   "sections": [
     {
@@ -36,6 +36,14 @@
       "searchDescription": "Drafts, grants, denials, forks, traces, comparisons, and history",
       "stability": "stable",
       "sourcePath": "apps/workbench/src"
+    },
+    {
+      "slug": "editor",
+      "title": "Editor",
+      "description": "The desktop editor",
+      "searchDescription": "The native window: drafts, grants, forks, run history, verification, the shell, and its boundary",
+      "stability": "preview",
+      "sourcePath": "apps/editor"
     },
     {
       "slug": "runtime",

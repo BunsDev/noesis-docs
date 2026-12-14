@@ -1,3 +1,14 @@
 {
-  "pages": ["guide", "language", "cli", "workbench", "runtime", "sdk", "api", "reference", "optional"]
+  "pages": [
+    "guide",
+    "language",
+    "cli",
+    "workbench",
+    "editor",
+    "runtime",
+    "sdk",
+    "api",
+    "reference",
+    "optional"
+  ]
 }

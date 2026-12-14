@@ -1,0 +1,56 @@
+---
+title: History
+description: Find and reopen saved decisions, verify an exported record file, and export a record or the workspace from the desktop editor.
+---
+
+Run history lists what is in the ledger. Open it with the second button in the title-bar switch, with Alt + 2, or by selecting **Decisions** in the status bar.
+
+![Editor: run history listing four decisions with their status, revision, and time](/editor/history.png)
+
+## Find a decision
+
+The list holds the 50 newest decisions, newest first. Each row shows the view title, the familiar, the first eight characters of the ID, the parent for a fork, the status, the revision, and when it was recorded.
+
+- **Search** matches the title, the familiar, the ID, the revision, and the status.
+- The menu filters by status, or shows **Forks** only.
+- The refresh button reads the ledger again. Use it after recording with the CLI into the same ledger.
+
+If the ledger cannot be read, run history says so and the status bar shows `unread` instead of a count. That is not an empty ledger: nothing is listed until it can be read again.
+
+Older decisions stay in the ledger. Reach them by ID with [`noesis show`](/docs/cli/inspect).
+
+## Reopen a decision
+
+Select a row. The editor reads the record, replays it, and shows it as a saved decision: **Overview**, **Trace**, and, for a fork, **Changes**.
+
+The replay happens every time a record is opened. **Trace → Consistency check** shows the result:
+
+| Result | Meaning |
+| --- | --- |
+| `matched` | The digests, the plan, the module, and the checks agree with the record. |
+| `mismatch` | Something in the record does not agree with a replay. The reason is shown. |
+| `unresolved` | The attempt has no dependable receipt, so its outcome is unknown. |
+
+A record that does not verify is still shown, marked as such. See [Verification](/docs/runtime/verification) for what a replay establishes.
+
+## Verify a record file
+
+**Verify a record file** checks a JSON record that is not in this ledger, such as one sent to you. Choose a file of up to 1 MB. The editor replays it and says whether it is consistent, which is the same check as [`noesis verify-file`](/docs/cli/verify).
+
+Verification checks internal consistency. It is not a signature, and it says nothing about where the report's facts came from.
+
+## Export
+
+| Export | How | File |
+| --- | --- | --- |
+| The open record | The download button at the right of the decision pane's tabs, or quick actions | `noesis-<id>.json` |
+| The open file | Quick actions → **Export the open file** | The file under its own name |
+| The workspace | **Settings → Keep a copy** | `<workspace>-workspace.json`, with every file and the settings |
+
+Exports are written to your downloads folder, and a notice shows the full path. An existing file is never replaced: a second export of the same record is saved as `noesis-<id>-1.json`.
+
+An exported record is the complete record, including the program and the evidence. Treat it like the ledger: it is plaintext.
+
+## The ledger is append-only
+
+Nothing in the editor can change or remove a record, and the core's ledger refuses updates and deletes. To start with an empty history, point the editor at a new ledger file with [`NOESIS_DB`](/docs/editor/boundary#where-things-are-kept).

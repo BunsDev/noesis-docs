@@ -14,6 +14,7 @@ Rust owns every decision: parsing, type checking, planning, compilation, executi
 | Node binding | `crates/bindings` | A synchronous Node-API addon over the core |
 | SDK | `packages/sdk` | Typed functions and contracts that load the addon |
 | Workbench | `apps/workbench` | A React page that speaks only the loopback HTTP contract |
+| Editor | `apps/editor` | A desktop window, in preview, that reaches the core through one application command |
 
 ## Repository layout
 
@@ -63,6 +64,7 @@ Every surface ends in the same `run` function in the core.
 | --- | --- |
 | CLI | `noesis run` reads the files and calls the runtime in-process. |
 | Workbench | The page posts JSON to the loopback server, which calls the runtime and returns the record. |
+| Editor | The window calls one application command, which calls the runtime in the same process and returns the record. See [Editor: Architecture](/docs/editor/architecture). |
 | SDK | A Node function serializes its arguments, calls the addon, and parses the result. The runtime executes inside the Node process. |
 | Launcher | `node bin/noesis.js` spawns the release binary and forwards arguments, signals, and the exit code. |
 

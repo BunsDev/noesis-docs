@@ -8,6 +8,7 @@ const lucideIcons = {
   LuBraces: icons.Braces,
   LuTerminal: icons.Terminal,
   LuAppWindow: icons.AppWindow,
+  LuPanelsTopLeft: icons.PanelsTopLeft,
   LuCpu: icons.Cpu,
   LuPackage: icons.Package,
   LuNetwork: icons.Network,

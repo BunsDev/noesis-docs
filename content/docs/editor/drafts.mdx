@@ -1,0 +1,71 @@
+---
+title: Drafts
+description: Workspace files, pairing a program with a report, the live preview, and how the editor reports a mistake.
+---
+
+A draft is one program and one report. The editor previews the draft on every edit and records nothing until you [decide the grant](/docs/editor/decisions).
+
+## Files
+
+The sidebar lists the workspace's files. A first start seeds it with the three shipped examples and a short README.
+
+| File | Kind |
+| --- | --- |
+| `patch.noe`, `research.noe`, `continuity.noe` | Programs |
+| `patch.json`, `research.json`, `continuity.json` | A report for each program |
+| `regression.json` | A second report for the patch program, with two facts changed |
+| `README.md` | A cheat sheet for the editor |
+
+- **New file** creates a program, a report, or a note. A new program arrives with a matching report, so it previews at once.
+- **Import a file** adds a `.noe`, `.json`, `.md`, or `.txt` file of up to 200 KB. It asks before replacing a file with the same name.
+- `fork.noe` and `fork.json` belong to the current [fork](/docs/editor/decisions#fork-evidence). Each new fork rewrites them, and they cannot be created or imported by hand.
+- A workspace holds up to 40 files.
+
+Files are kept in the window's local storage, not on disk. See [Where things are kept](/docs/editor/boundary#where-things-are-kept), and export a copy from **Settings** to keep one.
+
+## Choosing the draft
+
+The toolbar names the draft: **Program** → **Evidence**.
+
+- Opening a program that is not already the draft's program selects it. If a report with the same name exists, it becomes the evidence: `patch.noe` pairs with `patch.json`.
+- Opening a report that is not already the evidence selects it, and the program with the same name if there is one.
+- The two menus change either half directly. To assess the patch program against the regression report, choose `regression.json` under **Evidence**.
+- Returning to a file that is already part of the draft changes nothing, so a pairing you chose stays while you move between its two files. Following a diagnostic to its file never changes the draft either.
+
+Notes and other text files can be open in a tab without affecting the draft.
+
+## The preview
+
+About 180 milliseconds after each edit, the editor sends the program and the report to the core and shows the plan that comes back.
+
+| Toolbar reads | Meaning |
+| --- | --- |
+| **Eligible to assess** | The program's condition is true. Allowing the assessment would run the checks. |
+| **Not eligible · would be recorded as skipped** | The condition is false. Recording saves a `skipped` decision whichever button you choose. |
+| **Draft needs a fix** | The draft has a mistake. Recording is disabled until it previews. |
+
+A preview compiles nothing and writes nothing. The declared checks read `pending`.
+
+## When something is wrong
+
+The editor has no parser of its own. A mistake is found by the core and shown where it is:
+
+![Editor: a program mistake, with the status line naming the file and the decision pane explaining it](/editor/diagnostic.png)
+
+| Mistake | Reported as | The editor points at |
+| --- | --- | --- |
+| The program does not parse or type-check | **Program** | The line and column in the program. The gutter marks the line. |
+| The report is not valid JSON | **Evidence** | The line and column in the report |
+| The report does not match the program's inputs, or breaks a limit | **Evidence** | The report as a whole. The message names the fact. |
+
+Select the message in the editor's footer, or **Go to line** in the decision pane, to jump there. The messages are the core's own: see [Diagnostics](/docs/language/diagnostics).
+
+## Starting a report from a program
+
+Quick actions (Cmd/Ctrl + K) → **New report from this program** reads the program's declared inputs and writes a report with one zero value for each: `0` for `int` and `false` for `bool`. The result binds on the first try, and you fill in the real facts.
+
+## Formatting
+
+The braces button at the right of the tab strip formats the open file: JSON is re-indented, and other files have trailing whitespace removed. Tab inserts two spaces, and Enter keeps the current indentation.
+
+Syntax colours are cosmetic. They are not a check, and a mistake is always reported by the core.
