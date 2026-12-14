@@ -1,0 +1,7 @@
+{
+  "title": "CLI Reference",
+  "description": "The native noesis command",
+  "root": true,
+  "icon": "LuTerminal",
+  "pages": ["---Decide---", "check", "run", "---Inspect---", "inspect", "verify", "---Serve---", "studio", "demo", "---Conventions---", "exit-codes"]
+}

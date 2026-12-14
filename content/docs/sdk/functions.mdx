@@ -1,0 +1,142 @@
+---
+title: Functions
+description: Signatures, inputs, results, and failure behavior for the seven SDK functions.
+---
+
+All functions are named exports of `noesis-local`. Each returns synchronously and throws a [`Diagnostic`](/docs/sdk/types#diagnostic) when its input is rejected. The payload types are listed in [Types](/docs/sdk/types).
+
+| Function | Reads the ledger | Writes the ledger | Runs checks |
+| --- | --- | --- | --- |
+| `parse` | No | No | No |
+| `bind` | No | No | No |
+| `plan` | No | No | No |
+| `compileWasm` | No | No | No |
+| `run` | Yes | Yes | Only when granted and eligible |
+| `verify` | No | No | No. It replays them in the reference evaluator |
+| `compare` | No | No | No |
+
+## parse
+
+```ts
+parse(source: string): Program
+```
+
+Lexes, parses, and type-checks one program. Returns the typed tree: `familiar`, `intent`, `inputs`, `beliefs`, `when`, `checks`, and `view`. Each predicate includes its expression `node`, a token-spaced `rule`, its `depends` list, and its `line`.
+
+Throws a `source` diagnostic with `line` and `column` for the first problem found. See [Diagnostics](/docs/language/diagnostics).
+
+## bind
+
+```ts
+bind(program: Program, evidence: Evidence): Evidence
+```
+
+Validates a report against a parsed program and returns the bound evidence: the same `revision`, with `facts` reordered to declaration order and integers normalized.
+
+Throws `validation` or `binding` diagnostics for a wrong shape, an invalid revision, a missing or mistyped fact, or an undeclared fact. Throws a `program` diagnostic if the first argument is not a program the SDK produced.
+
+## plan
+
+```ts
+plan(source: string, evidence: Evidence): Plan
+```
+
+Resolves everything that can be known before an assessment: it parses, binds, evaluates the beliefs in order, and evaluates the guard. It creates no record.
+
+The result has three parts:
+
+| Field | Contents |
+| --- | --- |
+| `program` | The parsed program, as `parse` returns it. |
+| `values` | The scalar slots: bound inputs in declaration order, then each belief value. |
+| `snapshot` | The public plan: engine string, familiar, intent, `sourceHash`, `evidenceHash`, bound evidence, beliefs with values, view fields with values, the `guard` with its value, and the check `rules`. |
+
+`snapshot.guard.value` tells you whether the default planner would propose `assess`. Throws the same diagnostics as `parse` and `bind`.
+
+## run
+
+```ts
+run(db: Ledger, request: Request): Decision
+```
+
+Records one attempt in the ledger and, when it is eligible and granted, executes the checks. This is the normal way to write to a ledger. `db.run(request)` is the same call.
+
+| Request field | Default | Meaning |
+| --- | --- | --- |
+| `source` | required | Program text. |
+| `evidence` | required | The report. |
+| `granted` | `false` | Whether the host grants `assess` for this attempt. Must be a boolean when present. |
+| `id` | A new UUID | The attempt ID. See [Limits](/docs/language/limits#reports-and-identifiers). |
+| `parent` | `null` | The ID of the attempt this one forks. The parent must exist, use the same source, and have a resolved receipt. |
+| `suggestion` | `null` | A model proposal bound to this source and evidence. See [Model proposals](/docs/optional/model-proposals). |
+
+The returned `Decision` always has a receipt. Read `receipt.status` for the outcome: `passed`, `failed`, `denied`, `skipped`, `blocked`, or `unknown`. A failed check is a result, not an exception. See [Statuses](/docs/runtime/statuses).
+
+Calling `run` again with the same `id` and an identical request returns the stored decision and executes nothing. Two requests are identical when they have the same source bytes, bound evidence, parent, grant, and proposal.
+
+`run` throws when the request itself is invalid:
+
+| Message | Cause |
+| --- | --- |
+| `Invalid attempt ID` | The `id` breaks the identifier rules. |
+| `Grant must be explicit` | `granted` is present but not a boolean. |
+| `Attempt ID already belongs to a different request` | The `id` exists and any part of the request differs. |
+| `Fork must preserve an existing program` | The `parent` does not exist, or its source differs. |
+| `Resolve the missing receipt before forking this attempt` | The `parent` has status `unknown`. |
+| `Invalid model proposal` | The `suggestion` is malformed. |
+| `Model proposal does not match this source and evidence` | The `suggestion` hashes do not match the plan. |
+
+Source and report diagnostics are thrown before any record is created.
+
+## verify
+
+```ts
+verify(record: unknown): Validation
+```
+
+Checks a decision for internal consistency without a ledger. It recomputes the attempt and receipt digests and the request key, rebuilds the plan from the recorded source and evidence, and re-derives the proposal. For an assessment that started, it also recompiles the module to compare its hash and re-evaluates the checks in the reference evaluator. It does not start a worker and never calls a model.
+
+Returns the record's `id` and `status` with `verified`:
+
+- `verified: true` for any consistent record, including one whose status is `failed`, `denied`, `skipped`, or `blocked`.
+- `verified: false` for a record whose status is `unknown`. Nothing is thrown.
+
+Throws a `validation` diagnostic when the record is inconsistent, for example `Attempt digest mismatch`, `Receipt digest mismatch`, `Request key mismatch`, `Module mismatch`, `Assessment mismatch`, or `Unsupported engine version`.
+
+<Callout type="info" title="Consistency, not provenance">
+
+A verified record agrees with itself. Verification cannot tell you who created the record, whether the facts were true, or whether someone with write access rebuilt the record and its digests together. See [Verification](/docs/runtime/verification).
+
+</Callout>
+
+## compare
+
+```ts
+compare(a: Decision, b: Decision): Comparison
+```
+
+Reports what differs between two decisions of the same program. `facts`, `beliefs`, and `checks` list only the entries that changed, each as `name`, `from`, `to`. `revision`, `status`, `grant`, `planner`, and `proposal` are always returned as two-element pairs.
+
+A check that did not run on one side compares as `null`. Comparing a passed parent with a denied fork lists every check moving from `true` to `null`.
+
+Throws `A comparison requires the same program` when the source hashes differ.
+
+## compileWasm
+
+```ts
+compileWasm(program: Program): Uint8Array
+```
+
+Returns the WebAssembly module bytes for a parsed program, exactly as the runtime would hash and execute them. The patch example compiles to 75 bytes. Nothing is executed.
+
+The module exports one function per check, named `check0`, `check1`, and so on, and has no imports. You can inspect it with the platform API:
+
+```ts
+const module = new WebAssembly.Module(compileWasm(parse(source)))
+console.log(WebAssembly.Module.imports(module)) // []
+console.log(WebAssembly.Module.exports(module).map((e) => e.name))
+```
+
+Throws a `program` diagnostic if the argument is not a program the SDK produced.
+
+Next: [Ledger](/docs/sdk/ledger).

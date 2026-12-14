@@ -1,0 +1,105 @@
+---
+title: Upgrading from 0.1.0
+description: Bring a 0.1.0 ledger to 0.2 on a copy, verify it before adopting it, and know what changed around the unchanged record format.
+---
+
+Noesis 0.2 replaced the JavaScript implementation with a Rust core. The language, the examples, and the record format did not change, so decisions written by 0.1.0 remain readable and verifiable. The ledger needs one small structural upgrade, which happens the first time 0.2 opens the file.
+
+## Before you start
+
+- Work on a copy. Keep the original ledger in a private directory until you have verified the copy.
+- Stop every process that writes to the ledger: any running `studio`, CLI command, or script using the SDK.
+- Do not copy a live database file by hand. A plain file copy can miss its journal or write-ahead log. Use SQLite's online backup, as below.
+- Build 0.2 first. See [Install](/docs/guide/install).
+
+## Upgrade a copy
+
+From the 0.2 checkout root, with `sqlite3` installed, substitute the old ledger's path and an attempt ID you know.
+
+```sh
+mkdir -m 700 migration
+sqlite3 -readonly /path/to/old/ledger.sqlite ".backup migration/copy.sqlite"
+target/release/noesis history --db migration/copy.sqlite --json
+target/release/noesis verify KNOWN_ID --db migration/copy.sqlite
+```
+
+The first `noesis` command opens the copy and upgrades it. Check that history lists the attempts you expect and that the known decision verifies:
+
+```json
+{
+  "verified": true,
+  "status": "passed",
+  "id": "KNOWN_ID"
+}
+```
+
+Then inspect it in the workbench on a port that is not in use:
+
+```sh
+target/release/noesis studio --db migration/copy.sqlite --port 4175
+```
+
+Verify the records you care about before you adopt the copy. `noesis verify` exits 0 for a consistent decision, 3 for an unresolved one, and 64 for an inconsistent one.
+
+## What opening does
+
+The upgrade runs in one immediate transaction.
+
+| Step | Effect |
+| --- | --- |
+| Read `user_version` | A 0.1.0 ledger reports `0`. Any value other than `0` or `1` is refused with `Unsupported ledger schema` and nothing is written. |
+| Check the tables | Exactly two tables with the expected columns must exist |
+| Install triggers | Any missing append-only trigger is created. A 0.1.0 ledger already has all four. |
+| Stamp the version | `user_version` becomes `1` |
+
+The migration is structural. No row is rewritten, no ID changes, and no receipt is generated for an attempt that lacks one.
+
+## What is preserved
+
+| Preserved | Detail |
+| --- | --- |
+| Attempt and receipt rows | Bodies and hashes are byte-for-byte unchanged |
+| Attempt IDs and history order | The `seq` column is untouched |
+| Digests | Source, evidence, request key, attempt, and receipt hashes all still verify |
+| Module identity | 0.2 emits the same WebAssembly bytes, so recorded module hashes match |
+| Engine string | New 0.2 decisions are still written as `noesis/0.1` |
+| Unresolved attempts | A reservation without a receipt stays `unknown` |
+| Model decisions | Historical `ollama:` proposals verify without inference |
+
+You can confirm the rows yourself by comparing the stored hashes in the original and the copy:
+
+```sh
+sqlite3 -readonly /path/to/old/ledger.sqlite "SELECT id,hash FROM attempts"
+sqlite3 -readonly migration/copy.sqlite "SELECT id,hash FROM attempts"
+```
+
+## Roll back
+
+Stop writers and go back to the untouched original. The copy is the only file that changed.
+
+If you made new decisions in the upgraded copy, keep it. Those decisions exist nowhere else, and there is no command to merge two ledgers.
+
+## What changed around the format
+
+The record format is the same. These parts of the project are not.
+
+| Area | 0.1.0 | 0.2 |
+| --- | --- | --- |
+| Implementation | JavaScript on Node's built-in SQLite and WebAssembly | Rust core, with `wasmi` as the interpreter and bundled SQLite |
+| Setup | No dependencies and no build step | `npm ci` and `npm run build`, with a Rust toolchain and a C compiler |
+| Platforms | CI covered Linux, macOS, and Windows | macOS and Linux |
+| CLI | `node bin/noesis.js` | `target/release/noesis`. The Node launcher forwards to it. |
+| History output | A JavaScript console table | A native fixed-width table. `--json` output is unchanged. |
+| Workbench | Static page | React application built with Vite, served by the Rust binary |
+| SDK inputs | Any JavaScript value | Strictly valid JSON values |
+| Diagnostics | Message with line and column. HTTP errors carry `error` and `line`. | Adds a `phase`. HTTP errors also carry `message`, `column`, and `phase`. |
+| Preview endpoint | Returns a snapshot | Also accepts `includeProposal` to add the rule proposal |
+| Worker injection | A `prepare` option on `run` for tests | Removed from the SDK. The backend is chosen inside Rust. |
+
+The new diagnostic fields and the `includeProposal` option are additions to the 0.1 shapes. Nothing was removed from a record or a response.
+
+## Cross-version qualification
+
+The repository's differential harness regenerates a 0.1 ledger from the original archive, opens an independent copy with 0.2, and checks that history, records, plans, and emitted module bytes match, and that each implementation verifies the other's records. It needs the external 0.1.0 archive. See [Qualification](/docs/reference/qualification).
+
+Next: [Ledger](/docs/runtime/ledger) for the schema you just upgraded to.

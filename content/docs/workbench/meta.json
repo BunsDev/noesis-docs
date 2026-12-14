@@ -1,0 +1,7 @@
+{
+  "title": "Workbench",
+  "description": "The local decision inspector",
+  "root": true,
+  "icon": "LuAppWindow",
+  "pages": ["---Use---", "drafts", "decisions", "inspect", "history"]
+}

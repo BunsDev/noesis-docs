@@ -1,0 +1,72 @@
+---
+title: Decisions
+description: Grant one assessment, record a denial or an abstention, and fork a saved run with new evidence.
+---
+
+Recording a decision is the only thing in the workbench that writes to the ledger. The **Assessment permission** panel under the editor holds the buttons. They are enabled once the draft previews without errors.
+
+## What you can record
+
+| Button | Shown when | Records |
+| --- | --- | --- |
+| **Allow & run** | The program proposes an assessment. | A granted attempt. The declared checks run and the receipt is `passed` or `failed`. |
+| **Record denial** | The program proposes an assessment. | An attempt without a grant. The checks never start and the receipt is `denied`. |
+| **Record abstention** | The program's condition is false for this evidence. | An attempt with no proposal to assess. The receipt is `skipped`. |
+
+When the condition is false, the panel reads `No assessment proposed. Recording will save this abstention.` and **Record abstention** is the only choice. There is nothing to grant or deny.
+
+Every recorded outcome, including a denial, is a saved decision with a receipt. See [Statuses](/docs/runtime/statuses) for all six.
+
+## One grant, one attempt
+
+The panel says what the grant covers: `Authorize one attempt. Only the declared checks receive these values.`
+
+- The page generates a new attempt ID for each press. The grant applies to that ID alone.
+- The grant is sent as an explicit true or false with the request. Nothing in the program or the evidence can supply it.
+- No grant is remembered. The next draft, and every fork, starts with no permission.
+
+While the request is in flight the button reads **Recording…** and the editor is read only.
+
+## After recording
+
+The page switches to the saved run:
+
+- The heading reads **Saved run**, and the inspector banner shows the status and the receipt's reason.
+- The permission panel is replaced by **Saved attempt** with the attempt ID and the time it was created.
+- Both editor tabs become read only.
+- **Export JSON** and **Fork evidence** appear above the editor.
+- The decision appears at the top of **Run history**.
+
+Read the result in [Inspect](/docs/workbench/inspect).
+
+## Fork evidence
+
+**Fork evidence** on a saved run starts a draft that reuses the run's program.
+
+1. Select **Fork evidence**. The heading changes to **Fork** followed by the first eight characters of the parent ID, and the editor opens on the **Evidence** tab.
+2. Change the evidence. For the patch example, change `"passed": 12` to `"passed": 11`.
+3. Choose **Allow & run**, **Record denial**, or **Record abstention**.
+
+In a fork the **Program** tab is read only. The server also refuses a fork whose program differs from its parent's. The fork does not inherit the parent's grant, so recording a denial on a fork of a passed run saves `denied`, and the checks do not start.
+
+The parent is never modified. After you record the fork, the inspector opens on **Changes**, which compares the fork with its parent.
+
+A saved run whose status is `unknown` has no **Fork evidence** button. See [Recovery](/docs/runtime/recovery).
+
+## If the response is lost
+
+A decision can be saved even when the page never receives the answer, for example when the connection drops after the server commits. The page then shows an alert that ends with:
+
+```text
+Check history for ATTEMPT_ID before starting another run.
+```
+
+Do that before trying again. The run history refreshes after every attempt, so open the newest entry. If the attempt is there, the decision was recorded once and can be inspected normally. Recording again would create a second, separate attempt with a new ID.
+
+The alert also offers **Reload**, which reloads the page.
+
+## What the browser never sends
+
+The workbench always records rule proposals. It has no way to submit a model proposal, a compiled module, a file path, or a tool request, and the server ignores a suggestion on the run request. Forking a saved run that used a model proposal produces a fork with a rule proposal.
+
+Next: read the saved record in [Inspect](/docs/workbench/inspect).

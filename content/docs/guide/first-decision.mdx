@@ -1,0 +1,164 @@
+---
+title: First decision
+description: Grant one assessment, fork its evidence, record a denial, and read what changed, in the workbench and from the CLI.
+---
+
+This walkthrough uses the shipped **Patch review** example. Its program declares four inputs, two beliefs, a proposal condition, and three checks:
+
+```noe
+familiar Hekate {
+  intent "Assess a patch against its test report"
+  input total: int
+  input passed: int
+  input flaky: int
+  input clean: bool
+
+  belief complete = total > 0 and passed == total
+  belief stable = flaky == 0
+
+  propose assess when total > 0
+  sandbox wasm
+  check "Every test passed" = complete
+  check "No flaky tests" = stable
+  check "Clean build" = clean
+
+  view "Patch review" {
+    show passed "Passed"
+    show total "Tests"
+    show stable "Stable"
+    show clean "Clean"
+  }
+}
+```
+
+Its report supplies the four facts:
+
+```json
+{
+  "revision": "r08",
+  "facts": { "total": 12, "passed": 12, "flaky": 0, "clean": true }
+}
+```
+
+## In the workbench
+
+Start it with `npm start` and open the printed address.
+
+<Steps>
+<Step>
+
+### Choose the draft
+
+Select **Patch review** under **New draft**. On a narrow screen, use the menu button first. **Program** shows the rule above. **Evidence** shows the report. The inspector previews the beliefs and whether the program is eligible to propose an assessment. A preview creates no record.
+
+</Step>
+<Step>
+
+### Allow one assessment
+
+Select **Allow & run**. This grants `assess` for this one attempt. All three checks pass and a receipt appears. Open **Trace** to read the decision path: the condition, the proposal, your grant, the WebAssembly module with `0 imports`, the execution, and the digests. Use **Export JSON** to save the complete record.
+
+</Step>
+<Step>
+
+### Fork the evidence
+
+Select **Fork evidence**. The program is now locked, because a fork must keep its parent's program. In **Evidence**, change `"passed": 12` to `"passed": 11` and leave every other fact alone. Select **Allow & run** again: the fork starts with no permission, so it needs its own grant.
+
+</Step>
+<Step>
+
+### Read the changes
+
+**Changes** opens with the fork compared against its parent. `passed` went from 12 to 11, the belief `complete` became false, and the check "Every test passed" failed. The parent record is untouched and still in **Run history**.
+
+</Step>
+<Step>
+
+### Record a denial
+
+Open the parent again and select **Fork evidence**, then **Record denial**. The beliefs match the parent's, the status is `denied`, and no check ran. A withheld decision is a record too.
+
+</Step>
+</Steps>
+
+## From the CLI
+
+The same loop, against the same ledger. Save the changed report as `eleven.json` first:
+
+```json
+{ "revision": "r08-b", "facts": { "total": 12, "passed": 11, "flaky": 0, "clean": true } }
+```
+
+```sh
+target/release/noesis run examples/patch.noe --input examples/patch.json --allow-assess --id base
+target/release/noesis fork base --input eleven.json --allow-assess --id changed
+```
+
+The fork prints the failed decision and exits `1`:
+
+```text
+Patch review   /   Hekate   ·   r08-b   ·   FAILED
+Assess a patch against its test report
+Passed 11   |   Tests 12   |   Stable true   |   Clean true
+  complete = false    (total > 0 and passed == total)
+  stable = true    (flaky == 0)
+  proposal assess via rule   ·   grant yes   ·   Wasm started
+  × Every test passed
+  ✓ No flaky tests
+  ✓ Clean build
+1 of 3 checks failed.
+Attempt  changed    fork of base
+```
+
+Compare the two records:
+
+```sh
+target/release/noesis compare base changed
+```
+
+```json
+{
+  "facts": [{ "name": "passed", "from": 12, "to": 11 }],
+  "beliefs": [{ "name": "complete", "from": true, "to": false }],
+  "revision": ["r08", "r08-b"],
+  "status": ["passed", "failed"],
+  "grant": [true, true],
+  "planner": ["rule", "rule"],
+  "proposal": ["assess", "assess"],
+  "checks": [{ "name": "Every test passed", "from": true, "to": false }]
+}
+```
+
+The output above is reflowed for the page. The CLI prints one value per line.
+
+Now fork again without a grant:
+
+```sh
+target/release/noesis fork base --input examples/patch.json --id refused
+```
+
+```text
+Patch review   /   Hekate   ·   r08   ·   DENIED
+Assess a patch against its test report
+Passed 12   |   Tests 12   |   Stable true   |   Clean true
+  complete = true    (total > 0 and passed == total)
+  stable = true    (flaky == 0)
+  proposal assess via rule   ·   grant no   ·   Wasm idle
+The host did not grant assess for this attempt.
+Attempt  refused    fork of base
+```
+
+It exits `2`. `Wasm idle` confirms that no worker started.
+
+<Callout type="info" title="The shipped regression report changes two facts">
+
+`examples/regression.json` sets `passed` to 11 and `flaky` to 1, so forking with it fails two checks, not one. The single-fact report above isolates one change so the comparison is easy to read.
+
+</Callout>
+
+## What just happened
+
+Each attempt went through the same path: the program was parsed and type-checked, the report was bound to its inputs, the beliefs and the proposal condition were computed, the host's grant was checked, and only then were the checks compiled to WebAssembly and run. The attempt was written to the ledger before the checks ran, and the receipt after. [Runtime](/docs/runtime) walks through that path step by step.
+
+Next: [choose where to go from here](/docs/guide/next-steps).

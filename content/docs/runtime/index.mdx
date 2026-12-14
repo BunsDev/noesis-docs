@@ -1,0 +1,68 @@
+---
+title: Runtime
+description: What the host does between a request and a receipt, and what each step can and cannot establish.
+---
+import { HubCards } from '@/components/hub-cards';
+
+Every surface reaches the same Rust runtime: `noesis run` and `noesis fork`, the workbench's run endpoint, and the SDK's `run`. One request produces exactly one record, whether the checks pass, fail, or never start.
+
+## What happens in a run
+
+<Steps>
+<Step>
+
+### Parse and bind
+
+The host parses and type-checks the whole program, then binds the report to the declared inputs in declaration order. It evaluates each belief in order and then the proposal condition. Nothing is written yet. An invalid program or report ends here with a diagnostic and no record.
+
+</Step>
+<Step>
+
+### Propose
+
+By default the rule planner proposes `assess` when the condition is true and `abstain` when it is false. With `--model`, the CLI asks a local model for the proposal first. A false condition or an abstention ends as `skipped`. See [Model proposals](/docs/optional/model-proposals).
+
+</Step>
+<Step>
+
+### Grant
+
+The host checks the grant for this attempt. A grant is an explicit boolean on the request, never a value in the program or the report. Without it an eligible proposal ends as `denied`. A fork starts with no grant.
+
+</Step>
+<Step>
+
+### Compile
+
+For a granted assessment the compiler emits one straight-line WebAssembly function per check, and the interpreter validates and instantiates the module with no imports. If preparation fails, the attempt ends as `blocked` and no fallback evaluator is used. See [Sandbox](/docs/runtime/sandbox).
+
+</Step>
+<Step>
+
+### Reserve
+
+The ledger inserts the attempt under its ID before any check runs. The row holds the source, the bound report, the beliefs, the proposal, the grant, and the module hash. If the ID already exists, the runtime returns the stored decision for an identical request and rejects a different one. See [Ledger](/docs/runtime/ledger).
+
+</Step>
+<Step>
+
+### Execute and write the receipt
+
+The worker computes one boolean per check. The host computes the same vector with its own expression evaluator and accepts the worker's result only when the two are identical. The receipt records `passed` or `failed`, or `unknown` when the result cannot be trusted. Its hash links it to the attempt.
+
+</Step>
+</Steps>
+
+The three outcomes that never start a worker (`skipped`, `denied`, `blocked`) still pass through the reserve step and get a receipt. [Statuses](/docs/runtime/statuses) lists each one with its reason string and exit code.
+
+## Two evaluators, one parser
+
+The WebAssembly worker and the host evaluator walk the same typed tree, produced by the same parser. Agreement between them detects a compiler or execution discrepancy. It does not detect a mistake in parsing, because both sides would inherit it.
+
+## Where the worker runs
+
+The worker runs inside the host process: the `noesis` binary for the CLI and the workbench, and the Node process when you use the SDK. WebAssembly limits what the generated code can do. It is not an operating-system boundary around the host. The process, the local user, and the database file are trusted. [Security](/docs/reference/security) states the full boundary.
+
+## In this section
+
+<HubCards href="/docs/runtime" />

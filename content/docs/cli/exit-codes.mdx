@@ -1,0 +1,70 @@
+---
+title: Exit codes
+description: What each noesis exit code means and which commands use the assessment mapping.
+---
+
+The CLI uses five exit codes. Results go to standard output. Errors go to standard error as one line starting with `Noesis · `.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | The command completed, a verification succeeded, or an assessment passed. |
+| 1 | An assessment ran and at least one check failed. |
+| 2 | An assessment was denied, skipped, or blocked. |
+| 3 | An assessment outcome is unknown, or a verification could not be resolved. |
+| 64 | Invalid input, an invalid record, or a service or operational failure. |
+
+## Which commands use which codes
+
+| Command | Possible exits | Notes |
+| --- | --- | --- |
+| `run`, `fork` | 0, 1, 2, 3, 64 | The only commands that map the receipt [status](/docs/runtime/statuses) to the exit code. |
+| `verify`, `verify-file` | 0, 3, 64 | 0 when the record is consistent, including a consistent failed decision. 3 when the outcome is `unknown`. 64 when the record is inconsistent or missing. |
+| `check`, `history`, `show`, `compare`, `demo`, `studio`, `help` | 0, 64 | 0 on completion. `show` exits 0 for a failed or denied attempt. `demo` exits 0 although it records a failure and a denial. |
+
+## Status to exit code
+
+For `run` and `fork`:
+
+| Receipt status | Exit | A record was saved |
+| --- | --- | --- |
+| `passed` | 0 | Yes |
+| `failed` | 1 | Yes |
+| `denied` | 2 | Yes |
+| `skipped` | 2 | Yes |
+| `blocked` | 2 | Yes |
+| `unknown` | 3 | An attempt exists. Its outcome is unresolved. |
+| No decision returned | 64 | Depends on where the command stopped. Check `history` by ID before retrying. |
+
+Exit 1 through 3 are outcomes, not crashes. Each one means an attempt is in the ledger and can be shown, compared, and verified.
+
+## What exits 64
+
+- An unknown command, a wrong number of arguments, or an unrecognized flag. The help text or a usage message is printed to standard error.
+- A program that does not parse or type-check, or a report that does not match the program's inputs.
+- A missing or unreadable file, or a file that is not valid JSON where JSON is expected.
+- An attempt ID that is invalid, missing, or already used for a different request.
+- A fork of an attempt whose outcome is `unknown`.
+- `--model` combined with `--id`, or a failed request to the local model service.
+- A record that fails verification, a ledger with an unsupported schema, or a storage error.
+- A studio port that is invalid or cannot be bound, or missing workbench assets.
+
+## Branch on the result
+
+```sh
+target/release/noesis run examples/patch.noe --input examples/patch.json --allow-assess --id ci-42
+case $? in
+  0) echo "passed" ;;
+  1) echo "checks failed" ;;
+  2) echo "not assessed: denied, skipped or blocked" ;;
+  3) echo "unknown: inspect ci-42 before starting another attempt" ;;
+  *) echo "error: no decision returned" ;;
+esac
+```
+
+When you need more than the code, add `--json` and read `receipt.status` and `receipt.reason` from the record.
+
+<Callout type="info" title="A pass describes the report">
+
+Exit 0 from `run` means the declared checks held for the facts you supplied. It does not show that a build ran or that the facts are accurate. See [Scope and trust](/docs/guide/scope-and-trust).
+
+</Callout>

@@ -1,0 +1,57 @@
+---
+title: Core concepts
+description: The nine ideas a Noesis decision is made of, in the order a run meets them.
+---
+
+## Noesis is not a test runner
+
+Noesis evaluates typed predicates over a report you supply. It never runs your tests, builds your project, or reads a model's internals. The question it answers is narrow: given these facts and this rule, what was proposed, what was permitted, and what did the checks return?
+
+## Program
+
+A program is one `familiar` block in a `.noe` file. It declares an intent, typed inputs, derived beliefs, one proposal condition, a sandbox, checks, and a view. The familiar's name is a label. It carries no authority, and nothing in a program can grant itself permission. See [Programs](/docs/language/programs).
+
+## Report
+
+A report is the evidence for one run: a JSON object with exactly a `revision` label and a `facts` object. The facts must match the program's inputs exactly, by name and by type. Noesis does not fetch or produce facts. See [Reports](/docs/language/reports).
+
+## Beliefs
+
+A belief is a named boolean expression over inputs and earlier beliefs, such as `complete = total > 0 and passed == total`. Beliefs are computed before anything is proposed, and they are recorded with their rule and their value, so a later reader can see why a check came out the way it did.
+
+## Proposal
+
+A program can propose exactly one action, `assess`, and only through its `propose assess when` condition. When the condition is true the rule planner proposes `assess`. When it is false it proposes `abstain` and the run ends as `skipped`. An [optional local model](/docs/optional/model-proposals) can propose in the planner's place, but it can never override a false condition.
+
+## Grant
+
+A proposal is a request, not permission. The host decides, per attempt, whether `assess` is granted: `--allow-assess` on the CLI, **Allow & run** in the workbench, `granted: true` in the SDK. Without a grant the run is recorded as `denied` and no check runs. A grant belongs to one attempt ID. A fork never inherits one.
+
+## Assessment
+
+When an assessment is granted, each check compiles to one straight-line WebAssembly function over integers and booleans, with no imports, memory, or calls. The host runs the functions under a fuel budget and compares their results with its own evaluator. Only an agreeing, complete result becomes `passed` or `failed`. See [Sandbox](/docs/runtime/sandbox).
+
+## Attempt and receipt
+
+Every run is an attempt with an ID. The attempt, with the program, facts, proposal, and grant, is written to the ledger before any check runs. The receipt, with the status and per-check results, is written after. Together they form a decision record. An attempt with no receipt reads as `unknown`, and stays that way: there is no automatic retry. See [Statuses](/docs/runtime/statuses).
+
+## Fork
+
+A fork is a new attempt that names an existing one as its parent, keeps the parent's program exactly, and supplies a new report. Forking is how you ask a counterfactual: change one fact, grant one new assessment, then compare. The parent record never changes.
+
+## Ledger
+
+The ledger is a local SQLite file, by default `.noesis/ledger.sqlite` under the directory you run from. It is append-only through the application: triggers reject updates and deletes. Records are linked by SHA-256 digests, which lets `verify` detect an inconsistent record. The ledger is plaintext and unsigned, so those digests show consistency, not origin. See [Ledger](/docs/runtime/ledger).
+
+## How they fit together
+
+| Stage | Supplied by | Recorded as |
+| --- | --- | --- |
+| Program and report | You | Source, facts, and their hashes |
+| Beliefs and condition | The program, evaluated by the host | Values with their rules |
+| Proposal | The rule planner, or an optional local model | `assess` or `abstain`, and who proposed it |
+| Grant | The host, for one attempt | `granted` true or false |
+| Checks | Generated WebAssembly, cross-checked by the host | Per-check results |
+| Outcome | The runtime | One of six [statuses](/docs/runtime/statuses) |
+
+Read [Architecture](/docs/guide/architecture) for where each piece lives in the codebase.

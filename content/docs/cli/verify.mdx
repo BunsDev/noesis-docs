@@ -1,0 +1,83 @@
+---
+title: verify and verify-file
+description: Check that a saved or exported decision is internally consistent by recomputing its digests and replaying its rules.
+---
+
+`noesis verify` checks a decision in the ledger. `noesis verify-file` checks an exported record and opens no ledger. Both replay the decision from its recorded source and evidence. Neither calls a model or starts a Wasm worker.
+
+```sh
+target/release/noesis verify base
+```
+
+```json
+{
+  "verified": true,
+  "status": "passed",
+  "id": "base"
+}
+```
+
+Both commands always print JSON. `--json` is accepted and changes nothing.
+
+## What is checked
+
+1. The engine string is `noesis/0.1`.
+2. The attempt digest and the receipt digest match the recorded bodies.
+3. The request key matches the source hash, evidence hash, parent, grant, and proposal.
+4. Re-planning the recorded source and evidence reproduces the recorded snapshot: hashes, beliefs, view, proposal condition, and declared checks.
+5. The recorded proposal is one the rules allow for that snapshot.
+6. For an assessment that started, the recompiled module hash matches, the checks recomputed by the reference evaluator match the receipt, and the status follows from them.
+7. For an assessment that did not start, the status is the one the grant, the condition, and the proposal require, and no check results are recorded.
+
+## Verified does not mean passed
+
+Verification reports consistency, not success. A decision whose checks failed, and whose record says so, verifies:
+
+```sh
+target/release/noesis verify changed
+```
+
+```json
+{
+  "verified": true,
+  "status": "failed",
+  "id": "changed"
+}
+```
+
+The command exits 0. Read `status` for the outcome and `verified` for the consistency of the record.
+
+## Exit codes
+
+| Exit | Meaning | Output |
+| --- | --- | --- |
+| 0 | The record is consistent, whatever its status. | JSON with `"verified": true` |
+| 3 | The outcome is `unknown`: no final receipt exists, or the receipt itself says unknown. | JSON with `"verified": false` |
+| 64 | The record is inconsistent, unreadable, or missing. | One error line on standard error |
+
+An inconsistent record is an error, not a `verified: false` result. For example, changing one fact in an exported file:
+
+```text
+Noesis · Attempt digest mismatch
+```
+
+Other messages you can see are `Receipt digest mismatch`, `Request key mismatch`, `Snapshot mismatch at …`, `Proposal mismatch`, `Module mismatch`, `Assessment mismatch`, `Decision mismatch`, and `Unsupported engine version`. `verify` on an ID that is not in the ledger fails with `No such attempt`.
+
+## Verify an exported record
+
+Export a decision with [`show --json`](/docs/cli/inspect#export-a-record), then check the file anywhere a Noesis binary is available:
+
+```sh
+target/release/noesis show base --json > base.json
+target/release/noesis verify-file base.json
+```
+
+`verify-file` reads only the file. A fork's export records its parent ID, but a standalone file cannot show that the parent exists in some other ledger.
+
+## What verification does not establish
+
+- **Provenance.** There is no signature. Anyone who can write the ledger or the file can change the data and recompute the digests.
+- **Truth of the evidence.** Replay re-evaluates the supplied facts. It cannot show that a build ran or that a count is accurate.
+- **An unknown outcome.** Verification never upgrades `unknown` to a result.
+
+See [Verification](/docs/runtime/verification) for the replay rules and [Scope and trust](/docs/guide/scope-and-trust) for the boundary.

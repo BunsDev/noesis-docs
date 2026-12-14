@@ -1,0 +1,74 @@
+---
+title: studio
+description: Serve the workbench and its local API on an IPv4 loopback port.
+---
+
+`noesis studio` opens a ledger, binds `127.0.0.1`, and serves the [workbench](/docs/workbench) and the [local API](/docs/api) until you stop it.
+
+```sh
+target/release/noesis studio
+```
+
+```text
+Noesis workbench  http://127.0.0.1:4173
+```
+
+Open the printed address in a browser on the same machine. Use the address exactly as printed: the server rejects requests whose `Host` is not that address and port, so `http://localhost:4173` returns 403.
+
+`npm start` runs the same command through the launcher.
+
+## Choose a port
+
+| Invocation | Result |
+| --- | --- |
+| `noesis studio` | Port 4173. |
+| `noesis studio --port 4175` | The port you name, from 0 through 65535. |
+| `noesis studio --port 0` | The operating system picks a free port. Read it from the printed address. |
+
+A value that is not a port number fails with `Invalid port` and exits 64. If the port is already in use, startup fails with the operating system's error and exits 64. Pick another port or use 0.
+
+Through npm, pass the flag after `--`:
+
+```sh
+npm start -- --port 4175
+```
+
+## Ledger
+
+Studio uses the same [ledger selection](/docs/cli#choose-a-ledger) as every other command, so a workbench started from the checkout root shares `.noesis/ledger.sqlite` with the CLI commands you run there. Decisions made in either appear in the other.
+
+```sh
+target/release/noesis studio --db :memory: --port 0
+```
+
+With `:memory:` the history lasts until the process stops.
+
+## Workbench assets
+
+The server reads three built files: `index.html`, `app.js`, and `style.css`. By default it looks in `apps/workbench/dist` of the checkout the binary was built from. If any is missing, startup fails:
+
+```text
+Noesis · Missing workbench assets. Run npm run web.
+```
+
+`npm run build` and `npm run web` both produce them. If you move the binary away from its build checkout, set `NOESIS_ASSETS` to a trusted directory that contains those three files.
+
+## Stop the server
+
+Press Ctrl+C, or send `SIGTERM`. The server shuts down gracefully. Each start generates a new session value for the page, so reload any open workbench tab after a restart. See [Local API](/docs/api) for the session header.
+
+## Develop the workbench
+
+```sh
+npm run dev -- --port 4175
+```
+
+`npm run dev` builds the debug CLI, runs Vite in watch mode on `apps/workbench`, and starts `target/debug/noesis studio` with the arguments you pass. Reload the browser after a web change. Restart the command after changing Rust code or the embedded examples. Development and production both serve through the Rust server on the printed origin. There is no separate dev server.
+
+<Callout type="warn" title="Keep it on loopback">
+
+Studio has no accounts and no multi-user authentication. Anyone who can reach the loopback port can load the page and act with its session. Run it on a trusted single-user machine and never expose it through a tunnel or a shared port. See [Security](/docs/reference/security).
+
+</Callout>
+
+Next: tour the [workbench](/docs/workbench).

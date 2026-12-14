@@ -1,0 +1,101 @@
+---
+title: Local API
+description: The loopback HTTP contract that the Noesis workbench uses, and the rules a local client must follow.
+---
+
+import { HubCards } from '@/components/hub-cards';
+
+`noesis studio` serves the workbench and a small JSON API from one process. The API exists for the workbench. You can call it from a local script, but it is a single-user loopback service, not a network API.
+
+## Start the server
+
+```sh
+target/release/noesis studio --port 4173
+```
+
+```text
+Noesis workbench  http://127.0.0.1:4173
+```
+
+The printed address is the only origin the server accepts. It binds to IPv4 loopback, `127.0.0.1`, and nothing else. Pass `--port 0` to let the operating system choose a free port and read it from the printed line. See [Studio](/docs/cli/studio).
+
+## Request rules
+
+Every request is checked in this order.
+
+| Rule | Applies to | Failure |
+| --- | --- | --- |
+| `Host` equals the printed host and port | All requests | 403 |
+| `Origin`, when present, equals the printed origin | All requests | 403 |
+| `Sec-Fetch-Site`, when present, is `same-origin` or `none` | All requests | 403 |
+| `X-Noesis` equals the current session value | Everything except the three assets | 403 |
+| `Origin` is present | `POST` | 403 |
+| `Content-Type` is exactly `application/json` | `POST` | 400 |
+| Body is at most 98,304 bytes and arrives within ten seconds | `POST` | 400 or 408 |
+| Body is a JSON object | `POST` | 400 |
+
+Use `127.0.0.1` with the port, exactly as printed. `localhost` sends a different `Host` header and is refused. A `Content-Type` with a `charset` parameter is also refused.
+
+## The session header
+
+The index page carries a per-start session value in a meta tag:
+
+```text
+<meta name="noesis-session" content="6057aaf39d084af89cc0fff1da170fb41cab6a4a884641c5">
+```
+
+Send that value in the `X-Noesis` header on every API request. It is 48 hexadecimal characters, generated when the server starts, and it changes on every restart. A cached value from an earlier run is answered with 403 and `Reload the local workbench`.
+
+A script can read it the same way the page does:
+
+```sh
+ORIGIN=http://127.0.0.1:4173
+TOKEN=$(curl -s "$ORIGIN/" | sed -n 's/.*name="noesis-session" content="\([a-f0-9]*\)".*/\1/p')
+curl -s -H "X-Noesis: $TOKEN" "$ORIGIN/api/history"
+```
+
+<Callout type="warn" title="This is not authentication">
+
+The session header ties requests to the page that the server just served. It does not identify a user. Any process that can reach the loopback port can load the page and read the value. Keep studio on a trusted single-user machine, and never expose it through a tunnel, proxy, or shared port.
+
+</Callout>
+
+## Routes
+
+| Method | Path | Session header | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/` | No | The workbench page, with the session value filled in. |
+| `GET` | `/app.js` | No | Workbench script. |
+| `GET` | `/style.css` | No | Workbench styles. |
+| `GET` | `/api/examples` | Yes | The three embedded examples. |
+| `GET` | `/api/history` | Yes | The newest 50 summary rows. |
+| `GET` | `/api/runs/ID` | Yes | One decision with its comparison and validation. |
+| `POST` | `/api/preview` | Yes | Plan a draft without writing. |
+| `POST` | `/api/run` | Yes | Record one attempt. |
+
+Paths are matched exactly. Once the session header is accepted, a query string, an unlisted path, or any other method is answered as an unknown request. The server accepts no file paths, compiled modules, model endpoints, or tool requests.
+
+The three assets are read from the built workbench directory in the checkout. Set `NOESIS_ASSETS` to a trusted directory containing `index.html`, `app.js`, and `style.css` if you move the executable.
+
+## Response headers
+
+Every response, including errors, carries:
+
+```text
+content-security-policy: default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'
+x-content-type-options: nosniff
+cache-control: no-store
+referrer-policy: no-referrer
+```
+
+API responses are `application/json`. There are no CORS headers, no cookies, and no TLS.
+
+## What the server does not do
+
+- It has no accounts, roles, or multiuser authentication.
+- It does not accept model suggestions. A `suggestion` field in a run request is ignored, and every decision made through the API uses the rule proposal.
+- It does not carry a grant from one attempt to another. Each `POST /api/run` states its own `granted` value for its own ID.
+
+## In this section
+
+<HubCards href="/docs/api" />

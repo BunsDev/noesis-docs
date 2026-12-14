@@ -1,0 +1,84 @@
+/* ─────────────────────────────────────────
+   Page navigation footer (components/page-nav-footer.tsx)
+   Two hairline cards: previous on the left, next on the right.
+───────────────────────────────────────── */
+
+.noesis-page-nav {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 3rem;
+}
+
+@media (min-width: 640px) {
+  .noesis-page-nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.noesis-page-nav-spacer {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .noesis-page-nav-spacer {
+    display: block;
+  }
+}
+
+.noesis-page-nav-link {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.25rem;
+  border: 1px solid var(--noesis-docs-rule);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  text-decoration: none;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.noesis-page-nav-link:hover {
+  border-color: var(--noesis-docs-rule-strong);
+  background: var(--noesis-docs-panel-soft);
+}
+
+@media (min-width: 640px) {
+  .noesis-page-nav-link[data-direction='next'] {
+    align-items: flex-end;
+    text-align: right;
+  }
+}
+
+.noesis-page-nav-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--noesis-docs-muted);
+  font-family: var(--nx-font-mono);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: var(--nx-tracking-label);
+  text-transform: uppercase;
+}
+
+.noesis-page-nav-title {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--noesis-docs-ink);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.noesis-page-nav-link:focus-visible {
+  outline: 2px solid var(--noesis-docs-violet);
+  outline-offset: 3px;
+}
+
+@media print {
+  .noesis-page-nav {
+    display: none;
+  }
+}

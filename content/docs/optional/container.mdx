@@ -1,0 +1,54 @@
+---
+title: Container
+description: Build the multi-stage image and run the CLI demo with no network and an in-memory ledger.
+---
+
+The repository includes a multi-stage `Dockerfile` that packages the native CLI. It exists for an ephemeral, offline run of the CLI. Use a native build for browser work.
+
+<Callout type="warn" title="Outside local qualification">
+
+Running the image was not part of the project's local qualification. The base image tags float, so two builds on different dates can differ. Test on your platform and pin reviewed digests before you rely on it.
+
+</Callout>
+
+## Build and run
+
+```sh
+docker build -t noesis-local:0.2 .
+docker run --rm --network none --read-only --cap-drop ALL noesis-local:0.2 demo
+```
+
+The run flags remove the network, make the root filesystem read-only, and drop every capability. The demo needs none of them: it records a pass, a failed fork, and a denial in memory and exits.
+
+## What the image contains
+
+| Stage | Base | Produces |
+| --- | --- | --- |
+| `browser` | `node:24-bookworm` | The workbench assets, built with `npm run web` |
+| `native` | `rust:bookworm` | The release `noesis` binary |
+| final | `debian:bookworm-slim` | The binary at `/usr/local/bin/noesis`, the assets at `/app/workbench`, and `examples/` |
+
+| Setting | Value |
+| --- | --- |
+| Entrypoint | `noesis` |
+| Default command | `demo` |
+| User | `65534:65534`, not root |
+| `NOESIS_DB` | `:memory:` |
+| `NOESIS_ASSETS` | `/app/workbench` |
+| Published ports | None |
+
+Because the ledger is in memory, every `docker run` starts empty and keeps nothing. Each command is its own process, so a `run` in one container cannot be followed by a `fork` in another.
+
+## Other commands
+
+Arguments after the image name replace the default command. Commands that read files use paths inside the image, where the shipped examples live under `/app/examples`.
+
+```sh
+docker run --rm --network none --read-only --cap-drop ALL noesis-local:0.2 check examples/patch.noe
+```
+
+To keep decisions between runs you would mount a writable directory and point `--db` at it. That changes the isolation the flags above give you, and the mounted ledger is plaintext. Read [Ledger](/docs/runtime/ledger) and [Security](/docs/reference/security) first.
+
+## What it is not
+
+The image publishes no port, and the workbench only accepts requests addressed to its own loopback origin, so serving the workbench from a container is not a supported path. Run `npm start` from a native checkout instead. See [Studio](/docs/cli/studio).

@@ -1,0 +1,89 @@
+---
+title: Expressions
+description: Types, operators, precedence, and evaluation rules for Noesis predicates.
+---
+
+Beliefs, the proposal guard, and checks are all predicates: expressions that must produce a boolean. This page defines how expressions are typed and evaluated.
+
+## Types
+
+| Type | Values | Source literals |
+| --- | --- | --- |
+| `int` | Whole numbers from 0 through 2,147,483,647 | Decimal digits, for example `0` or `12` |
+| `bool` | `true` and `false` | `true`, `false` |
+
+There are no negative literals, no fractions, no strings, and no null. A literal above 2,147,483,647 is rejected with `Integer out of range`.
+
+Inputs carry the type you declare. Beliefs are always `bool`. There is no implicit conversion in either direction: `clean > 0` and `flaky == false` both fail to type-check when `clean` is a `bool` and `flaky` is an `int`.
+
+## Operators
+
+The table lists operators from highest precedence to lowest.
+
+| Operator | Operands | Result |
+| --- | --- | --- |
+| `not` | One `bool` | `bool` |
+| `<` `<=` `>` `>=` | Two `int` | `bool` |
+| `==` `!=` | Two values of the same type | `bool` |
+| `and` | Two `bool` | `bool` |
+| `or` | Two `bool` | `bool` |
+
+Binary operators associate to the left. Parentheses group as usual.
+
+`not` binds tighter than every binary operator, so it applies to the single primary that follows it. Write `not (total == 0)` to negate a comparison. `not total == 0` is read as `(not total) == 0` and fails because `not` takes a boolean.
+
+The precedence of `and` over `or` means this predicate is true:
+
+```noe
+belief example = not false or false and false
+```
+
+It groups as `(not false) or (false and false)`.
+
+## Typing rules
+
+- Ordering operators require two `int` operands. The message is `< expects two int operands`, with the operator you wrote.
+- `==` and `!=` take the type of their left operand, and the right operand must match. Both `int == int` and `bool == bool` are valid.
+- `and` and `or` require two `bool` operands.
+- Every binary operator produces a `bool`, so comparisons do not chain: `a < b < c` fails because the second `<` receives a boolean on its left.
+- A predicate whose overall type is `int`, such as a bare `flaky`, is rejected with `Expected a boolean expression`.
+
+## Evaluation
+
+Expressions are pure. They read inputs and earlier beliefs and produce a value. Nothing else is observable.
+
+Both operands of every binary operator are always evaluated. `and` and `or` do not short-circuit. Because no expression has side effects or can fail at run time, eager evaluation changes nothing about the result. It keeps the reference evaluator and the compiled WebAssembly function structurally identical.
+
+Beliefs are computed once, in declaration order, and each value is appended to the list of scalar slots after the inputs. A later reference to a belief reads the stored value. It does not re-evaluate the rule.
+
+## What does not exist
+
+The language has no:
+
+- arithmetic (`+`, `-`, `*`, `/`), bitwise operators, or negative numbers;
+- strings as values, string comparison, or string computation;
+- user-defined functions, calls, recursion, or loops;
+- conditionals other than boolean operators;
+- imports, includes, or references to other files;
+- field access, arrays, or objects;
+- embedded JavaScript or host calls of any kind.
+
+If a rule needs a derived number, compute it before the report is written and supply it as a fact.
+
+## Dependencies
+
+The parser records a `depends` list for every belief, the guard, and every check. It contains each declared name that appears in the predicate, once, in order of first use.
+
+```noe
+belief complete = total > 0 and passed == total
+```
+
+Here `depends` is `total`, then `passed`. A check written as `check "Every test passed" = complete` depends only on `complete`. Dependencies are direct, not transitive.
+
+Surfaces use these lists to show which declarations a rule reads. They describe the source text. They make no claim about how a model reasons.
+
+## Size limits
+
+One predicate may contain at most 128 tokens and nest at most 32 levels deep. See [Limits](/docs/language/limits).
+
+Next: [Reports](/docs/language/reports).

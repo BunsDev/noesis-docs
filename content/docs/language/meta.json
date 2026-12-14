@@ -1,0 +1,7 @@
+{
+  "title": "Language",
+  "description": "Grammar, types, and limits",
+  "root": true,
+  "icon": "LuBraces",
+  "pages": ["---Write---", "programs", "expressions", "reports", "---Check---", "limits", "diagnostics", "---Learn---", "examples"]
+}

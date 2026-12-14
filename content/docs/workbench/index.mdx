@@ -1,0 +1,57 @@
+---
+title: Workbench
+description: The browser view for drafting a program, granting or withholding one assessment, and inspecting what was recorded.
+---
+
+import { HubCards } from '@/components/hub-cards';
+
+The workbench is a single local page served by [`noesis studio`](/docs/cli/studio). It edits a program and its evidence, previews the decision, records it when you choose, and shows the saved record with its trace. It writes to the same SQLite ledger as the CLI, so a decision made in one is visible in the other.
+
+## Open it
+
+From a built checkout:
+
+```sh
+npm start
+```
+
+```text
+Noesis workbench  http://127.0.0.1:4173
+```
+
+Open the printed address on the same machine and keep the terminal running. If the port is busy, run `npm start -- --port 4175` and open the address it prints. Use `127.0.0.1`, not `localhost`.
+
+## Layout
+
+| Area | What it holds |
+| --- | --- |
+| Header | The **Quick guide** button and a **Local** indicator. |
+| Sidebar, **New draft** | The three embedded examples: **Patch review**, **Research brief**, and **Reply continuity**. Choosing one starts a fresh draft. |
+| Sidebar, **Run history** | A search box and the 50 newest saved decisions, with a refresh button. |
+| Heading | Whether you are looking at a **New draft**, a **Fork**, or a **Saved run**, then the familiar, the revision, the view title, and the intent. |
+| Editor | The **Program** and **Evidence** tabs, file buttons, a status bar, and the **Assessment permission** panel. |
+| Inspector | The **Overview**, **Trace**, and **Changes** tabs. |
+
+The page opens on a Patch review draft. Nothing is in the ledger until you record a decision.
+
+At widths of 1010 pixels and below, the sidebar is hidden behind the menu button at the left of the header. Open it to switch drafts or reach the run history. It closes again when you pick something.
+
+## Quick guide
+
+**Quick guide** opens a short dialog titled *Follow a decision* with four steps: choose a draft, preview and decide, inspect the trace, and fork a saved patch. Close it with the close button or Escape.
+
+## What the browser cannot do
+
+- It records rule proposals only. Optional model proposals are a CLI feature. See [Model proposals](/docs/optional/model-proposals).
+- It cannot choose a ledger. The ledger is fixed when studio starts.
+- It has no accounts. Anyone who can reach the loopback port can use it. See [Security](/docs/reference/security).
+
+<Callout type="info" title="A pass describes the report">
+
+The page footer states it on every screen: results reflect supplied evidence, and a passing assessment does not verify the underlying build.
+
+</Callout>
+
+## Pages in this section
+
+<HubCards href="/docs/workbench" />

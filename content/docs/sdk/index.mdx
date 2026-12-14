@@ -1,0 +1,70 @@
+---
+title: Node SDK
+description: Call the Noesis decision engine synchronously from Node through a native addon.
+---
+
+import { HubCards } from '@/components/hub-cards';
+
+The SDK exposes the same Rust core that the CLI and workbench use: the parser, binder, planner, compiler, runtime, verifier, and SQLite ledger. Calls are synchronous. There are no promises, no worker threads, and no network.
+
+## What you get
+
+- A Node-API addon, `packages/sdk/noesis.node`, built from the `noesis-bindings` crate.
+- A thin TypeScript wrapper in `packages/sdk/src` that serializes arguments as JSON, calls the addon, and returns typed results.
+- Type declarations for every payload, shared with the workbench and the local API.
+
+The workspace root package is named `noesis-local` and points its `exports` at the built SDK. Inside a checkout you import it by that name. The package is private and is not published to a registry.
+
+## Build it
+
+```sh
+npm ci
+npm run build
+```
+
+`npm run build` compiles the release addon, copies it to `packages/sdk/noesis.node`, and emits `packages/sdk/dist`. Node 24.2 or later is required.
+
+<Callout type="warn" title="The addon is platform-specific">
+
+`noesis.node` is a native library for the operating system and CPU that built it. Rebuild after changing either. The build script handles macOS and Linux.
+
+</Callout>
+
+## Embed a decision
+
+Run this from the checkout root as an ES module, for example `embed.mjs`.
+
+```ts
+import { readFileSync } from "node:fs"
+import { Ledger, parse, bind, plan, run, verify, compare, compileWasm } from "noesis-local"
+
+const source = readFileSync("examples/patch.noe", "utf8")
+const program = parse(source)
+const evidence = bind(program, JSON.parse(readFileSync("examples/patch.json", "utf8")))
+console.log(plan(source, evidence).snapshot, compileWasm(program).byteLength)
+
+const db = new Ledger(":memory:")
+try {
+  const base = run(db, { source, evidence, granted: true })
+  const child = run(db, { source, evidence, parent: base.id })
+  console.log(verify(child), compare(base, child), db.list())
+} finally {
+  db.close()
+}
+```
+
+`base` is granted and passes its three checks. `child` forks it without a grant, so it is recorded as `denied` and no check starts. Both records verify, and the comparison shows the status pair `passed`, `denied` and the grant pair `true`, `false`.
+
+## Rules for callers
+
+- **The host owns authority.** `granted` is an argument your code supplies. Nothing in a program or a report can set it. Only trusted host code should construct the grant.
+- **Inputs must be JSON-compatible.** Arguments cross the native boundary as JSON text. Values that JSON cannot represent are altered by serialization before the core sees them: an `undefined` property is dropped and `NaN` becomes `null`. Inside a facts object both then fail binding.
+- **Programs come from `parse` or `plan`.** `bind` and `compileWasm` accept a `Program` object. Pass one the SDK produced. A hand-built tree is not type-checked again.
+- **Keep untrusted material as text.** Source and reports are safe to accept from outside as strings and JSON. The module API is in-process and assumes a trusted caller.
+- **Close ledgers.** `Ledger` holds an open SQLite connection until `close()`.
+
+The checks execute inside the Node process, in an interpreter embedded in the addon. WebAssembly bounds what the generated code can do. It does not isolate the Node process from the rest of the machine. See [Sandbox](/docs/runtime/sandbox).
+
+## In this section
+
+<HubCards href="/docs/sdk" />

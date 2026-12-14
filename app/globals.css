@@ -1,0 +1,198 @@
+@import 'fumadocs-ui/style.css';
+
+/* ─────────────────────────────────────────
+   Noesis design tokens
+   The palette, radii, and type system follow the OpenCoven docs design.
+───────────────────────────────────────── */
+:root {
+  --noesis-violet: #9A8ECD;
+  --noesis-violet-light: #B4AAEB;
+  --noesis-violet-dark: #7A6FB3;
+  --noesis-docs-sidebar-width: 272px;
+
+  /* Radius scale — sm for controls & buttons, md for cards/panels, lg for premium glass frames.
+   * Outliers kept literal: 3px (kbd), 4px (inline code), 10px (mid-density panels), 999px (chips/badges), 50% (dots).
+   *
+   * ⚠ Tailwind v4 collision: tailwind ships its own --radius-sm/md/lg/xl/2xl (4/6/8/12/16 px)
+   * inside `@layer theme {}` (pulled in via the fumadocs-ui import on line 1). These overrides win
+   * ONLY because this :root block is UNLAYERED — per CSS cascade-layer rules, unlayered declarations
+   * beat any @layer regardless of source order. If you ever wrap globals.css in `@layer ...`, these
+   * names will silently revert to Tailwind's smaller values and every card/button will shrink one tier.
+   * Either keep this block unlayered, or rename the tokens (e.g. --noesis-radius-sm). */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius: var(--radius-md); /* legacy shadcn token alias */
+}
+
+/* Dark mode. Noesis is dark-first, like its workbench. */
+.dark,
+[data-theme="dark"] {
+  --background: 0 0% 4%;
+  --foreground: 0 0% 96%;
+  --card: 0 0% 7%;
+  --card-foreground: 0 0% 92%;
+  --popover: 0 0% 6%;
+  --popover-foreground: 0 0% 92%;
+  --primary: 250 40% 67%;
+  --primary-foreground: 0 0% 4%;
+  --secondary: 0 0% 12%;
+  --secondary-foreground: 0 0% 80%;
+  --muted: 0 0% 10%;
+  --muted-foreground: 0 0% 55%;
+  --accent: 250 40% 67%;
+  --accent-foreground: 0 0% 4%;
+  --destructive: 0 72% 51%;
+  --border: 0 0% 14%;
+  --input: 0 0% 12%;
+  --ring: 250 40% 67%;
+  --sidebar: 0 0% 5%;
+  --sidebar-foreground: 0 0% 80%;
+  --sidebar-primary: 250 40% 67%;
+  --sidebar-primary-foreground: 0 0% 4%;
+  --sidebar-accent: 0 0% 10%;
+  --sidebar-accent-foreground: 0 0% 80%;
+  --sidebar-border: 0 0% 12%;
+  --sidebar-ring: 250 40% 67%;
+}
+
+:root {
+  --background: 0 0% 99%;
+  --foreground: 0 0% 8%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 8%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 8%;
+  --primary: 250 40% 55%;
+  --primary-foreground: 0 0% 99%;
+  --secondary: 0 0% 94%;
+  --secondary-foreground: 0 0% 8%;
+  --muted: 0 0% 94%;
+  --muted-foreground: 0 0% 40%;
+  --accent: 250 40% 55%;
+  --accent-foreground: 0 0% 99%;
+  --destructive: 0 84% 60%;
+  --border: 0 0% 88%;
+  --input: 0 0% 92%;
+  --ring: 250 40% 55%;
+  --sidebar: 0 0% 97%;
+  --sidebar-foreground: 0 0% 20%;
+  --sidebar-primary: 250 40% 55%;
+  --sidebar-primary-foreground: 0 0% 99%;
+  --sidebar-accent: 0 0% 92%;
+  --sidebar-accent-foreground: 0 0% 8%;
+  --sidebar-border: 0 0% 88%;
+  --sidebar-ring: 250 40% 55%;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  font-feature-settings: "rlig" 1, "calt" 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Full-width content — no artificial squeeze. Fumadocs v16 caps the page
+ * article (#nd-page) at 900px; let it fill the main column instead. */
+#nd-page {
+  max-width: 100%;
+  padding: 2rem 3rem;
+}
+@media (max-width: 900px) {
+  #nd-page { padding: 1.5rem 1.25rem; }
+}
+
+/* Glassmorphism callouts. Fumadocs renders no class or attribute of its own
+ * on a callout container, but every one carries the inline `--callout-color`
+ * property; matching it also covers MDX pages that import Callout directly. */
+.dark #nd-page [style*='--callout-color'] {
+  background: rgba(154, 142, 205, 0.06) !important;
+  border: 1px solid rgba(154, 142, 205, 0.15) !important;
+  border-radius: var(--radius-md);
+}
+
+/* Violet active nav.
+ * Fumadocs marks the current sidebar / TOC anchor with `data-active="true"`
+ * on the <a> itself, so the selector must qualify with `a[...]` — `[...]  a`
+ * matches an anchor inside a marked element, which doesn't exist here.
+ * In dark mode we use the brighter lavender; in light mode the base hue
+ * already clears 4.5:1 on the light sidebar surface. */
+a[data-active="true"],
+a[aria-current="page"] {
+  color: var(--noesis-violet-dark) !important;
+  font-weight: 600;
+}
+.dark a[data-active="true"],
+.dark a[aria-current="page"] {
+  color: var(--noesis-violet-light) !important;
+}
+a:hover { color: var(--noesis-violet-light); }
+
+/* Pin sidebar flush-left, TOC flush-right, content fills the middle.
+ * Fumadocs' default grid uses `minmax(min-content, 1fr)` gutters on both
+ * sides and caps the main column at `--fd-layout-width` (97rem default),
+ * which centers the page and leaves dead space on wide monitors. We zero
+ * both gutters and let main flex (`1fr`), so main + TOC span everything
+ * to the right of the sidebar at any viewport width. */
+@media (min-width: 768px) {
+  #nd-docs-layout {
+    --fd-sidebar-width: var(--noesis-docs-sidebar-width) !important;
+    grid-template-columns:
+      0
+      var(--fd-sidebar-col)
+      minmax(0, 1fr)
+      var(--fd-toc-width)
+      0 !important;
+  }
+
+  #nd-docs-layout [data-sidebar-placeholder] {
+    --fd-sidebar-width: var(--noesis-docs-sidebar-width) !important;
+  }
+}
+
+/* Sidebar styles live in app/docs-sidebar.css. */
+
+/* Code blocks.
+ * Fumadocs wraps <pre> in <figure class="bg-fd-card shiki ...">, which paints
+ * a lighter grey frame (#121212) around the darker inner pre (#0d0d0d). We
+ * unify the figure + pre to a single near-black so the codeblock reads as
+ * one terminal panel, with the violet hairline carrying the boundary. */
+.dark figure.shiki {
+  background: #0a0a0a !important;
+  border-color: rgba(154, 142, 205, 0.1) !important;
+}
+.dark figure.shiki pre,
+.dark pre {
+  background: #0a0a0a !important;
+  border: 1px solid rgba(154, 142, 205, 0.1) !important;
+}
+.dark figure.shiki pre {
+  border: 0 !important;
+}
+.dark :not(pre) > code {
+  background: rgba(154, 142, 205, 0.1) !important;
+  color: var(--noesis-violet-light) !important;
+  border: 1px solid rgba(154, 142, 205, 0.15);
+  border-radius: 4px;
+  padding: 0.15em 0.35em;
+  font-size: 0.875em;
+}
+
+/* An empty inline code never carries content; the pill styling above would
+ * turn it into a stray blob. */
+:not(pre) > code:empty {
+  display: none;
+}
+
+@media print {
+  #nd-docs-layout {
+    --fd-sidebar-width: 0px !important;
+  }
+
+  #nd-sidebar,
+  [data-search-toggle],
+  [data-toc] {
+    display: none !important;
+  }
+}

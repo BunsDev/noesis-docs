@@ -1,0 +1,136 @@
+---
+title: Records
+description: The fields of a decision record, the five hashes that bind it together, and the canonical JSON encoding they depend on.
+---
+
+A decision record is one attempt plus its receipt. `noesis show ID --json`, the workbench's **Export JSON**, and `Ledger.get` in the SDK all return the same object.
+
+## A real record
+
+This is the passing patch example, captured from the 0.2.0 binary. The source string, the view, and the repeated belief, rule, and check entries are shortened. Everything else is as written.
+
+```json
+{
+  "id": "base",
+  "key": "63f92501c20b361ab0aba3fdfa60ec8c568ba5a0f94b125bef1af66b99644599",
+  "parent": null,
+  "createdAt": "2026-12-14T07:30:40.549Z",
+  "source": "familiar Hekate {\n  intent \"Assess a patch against its test report\"\n  ...",
+  "engine": "noesis/0.1",
+  "familiar": "Hekate",
+  "intent": "Assess a patch against its test report",
+  "sourceHash": "1ad5cfbc1841175b3e622472b62741ec615991099c6c602a3f2bf31e23a868f5",
+  "evidenceHash": "b3dcc8eecd57869e31e085682313ee8fe3cf6b26b98537de397f0e1435e9d797",
+  "evidence": {
+    "revision": "r08",
+    "facts": { "total": 12, "passed": 12, "flaky": 0, "clean": true }
+  },
+  "beliefs": [
+    {
+      "name": "complete",
+      "value": true,
+      "rule": "total > 0 and passed == total",
+      "depends": ["total", "passed"],
+      "line": 8
+    }
+  ],
+  "view": { "title": "Patch review", "fields": [{ "name": "passed", "label": "Passed", "value": 12 }] },
+  "guard": { "rule": "total > 0", "depends": ["total"], "value": true },
+  "rules": [{ "label": "Every test passed", "rule": "complete", "depends": ["complete"], "line": 13 }],
+  "proposal": { "by": "rule", "action": "assess" },
+  "granted": true,
+  "sandbox": {
+    "backend": "wasm",
+    "moduleHash": "c779917614d3fd81247cae3efe4fe074c532a8f962138aec0855b645b20b5141",
+    "imports": 0
+  },
+  "receipt": {
+    "status": "passed",
+    "reason": "All declared checks passed.",
+    "started": true,
+    "checks": [
+      { "label": "Every test passed", "rule": "complete", "depends": ["complete"], "line": 13, "passed": true }
+    ],
+    "finishedAt": "2026-12-14T07:30:40.562Z"
+  },
+  "attemptHash": "79aee0a76ae100d6abe9fa570fdc95de7906276803d431e74a1ec5c54f2c1d92",
+  "receiptHash": "d13b618bc9bb4616f7a7d24fc774e76943de9dbe92fdf801167127a9d49f85ea"
+}
+```
+
+## Attempt fields
+
+The attempt is everything except `receipt`, `attemptHash`, and `receiptHash`. It is written when the ID is reserved, before any check runs.
+
+| Field | Meaning |
+| --- | --- |
+| `id` | The attempt ID. You supply it or the runtime allocates a UUID. |
+| `key` | The request key. See [Hashes](#hashes). |
+| `parent` | The ID this attempt was forked from, or `null` |
+| `createdAt` | UTC timestamp with millisecond precision |
+| `source` | The complete program text, exactly as submitted |
+| `engine` | The record format, `noesis/0.1` |
+| `familiar`, `intent` | The program's name and intent string |
+| `sourceHash`, `evidenceHash` | See [Hashes](#hashes) |
+| `evidence` | The bound report: `revision` and `facts` in declaration order |
+| `beliefs` | Each belief's name, value, rule text, dependencies, and source line |
+| `view` | The view title and each field's name, label, and value |
+| `guard` | The proposal condition: rule text, dependencies, and value |
+| `rules` | Each check's label, rule text, dependencies, and source line |
+| `proposal` | `by` is `rule` or `ollama:NAME`. `action` is `assess` or `abstain`. |
+| `granted` | Whether the host granted `assess` for this attempt |
+| `sandbox` | `backend` is always `wasm`. `moduleHash` and `imports` are `null` unless a worker was prepared. |
+
+The fields from `engine` through `rules` are the snapshot: the deterministic part that `plan` and the preview endpoint compute without writing anything.
+
+## Receipt fields
+
+| Field | Meaning |
+| --- | --- |
+| `status` | One of the six [statuses](/docs/runtime/statuses) |
+| `reason` | The fixed sentence for that outcome |
+| `started` | `true` if the worker was invoked, `false` if not, `null` if no receipt exists |
+| `checks` | Each rule with its `passed` boolean. Empty unless the status is `passed` or `failed`. |
+| `finishedAt` | UTC timestamp, or `null` if no receipt exists |
+
+## Hashes
+
+All five values are lowercase hexadecimal SHA-256.
+
+| Value | Covers |
+| --- | --- |
+| `sourceHash` | The exact UTF-8 bytes of `source`, including its original line endings |
+| `evidenceHash` | The canonical JSON of the bound `evidence` object |
+| `key` | The canonical JSON array of `engine`, `sourceHash`, `evidenceHash`, `parent`, `granted`, and `proposal` |
+| `attemptHash` | The canonical JSON of the whole attempt, exactly as stored in the ledger |
+| `receiptHash` | The canonical JSON array of `attemptHash` and the receipt |
+
+`sandbox.moduleHash` is a sixth SHA-256, over the emitted module bytes.
+
+The key is what makes an ID idempotent. Repeating a request with the same ID returns the stored decision when the keys match and fails with `Attempt ID already belongs to a different request` when they differ. The key does not cover `id` or `createdAt`, so two attempts with the same program, report, parent, grant, and proposal share a key.
+
+`receiptHash` is `null` when no receipt exists.
+
+## Canonical JSON
+
+Hashes are computed over a compact encoding that reproduces what `JSON.stringify` wrote in 0.1, so old records keep their digests.
+
+- No whitespace outside strings.
+- Object keys that are canonical array indexes come first, in numeric order. All other keys keep insertion order.
+- Numbers use ECMAScript formatting: `1.0` is written `1`, `1e21` is written `1e+21`, and negative zero is written `0`.
+- Strings are UTF-8 with standard JSON escapes.
+- `null` is written explicitly. An omitted key stays absent.
+
+Binding rebuilds `facts` in input declaration order and normalizes each integer, so the order and number spelling in your report file do not change `evidenceHash`.
+
+<Callout type="warn" title="Key order is part of the record">
+
+A tool that re-sorts keys or reformats numbers produces a record whose hashes no longer match. Whitespace between tokens is harmless. Move records as files, not through a pretty-printer that reorders.
+
+</Callout>
+
+## The engine string
+
+The 0.2 runtime still writes `"engine": "noesis/0.1"`. The string names the record format, which did not change, and it is part of every request key. Verification refuses any other value with `Unsupported engine version`.
+
+Next: [Verification](/docs/runtime/verification) for how these hashes are replayed.

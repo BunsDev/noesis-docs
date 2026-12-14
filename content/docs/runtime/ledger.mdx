@@ -1,0 +1,116 @@
+---
+title: Ledger
+description: The SQLite file that stores attempts and receipts, how it is chosen, and what its append-only triggers do and do not protect.
+---
+
+The ledger is one local SQLite database. It holds every attempt and its receipt as JSON text with a SHA-256 hash beside each body.
+
+## Which ledger is used
+
+The path resolves in this order:
+
+1. `--db FILE` on the command line.
+2. A non-empty `NOESIS_DB` environment variable.
+3. `.noesis/ledger.sqlite` under the directory you ran the command from.
+
+The CLI and the workbench share a ledger when they resolve to the same file. `noesis check` and `noesis verify-file` never open one.
+
+When the parent directory does not exist, it is created with mode `0700`. An existing directory keeps its permissions, and the database file itself gets your default file mode.
+
+### In-memory ledgers
+
+Pass `--db :memory:` for a ledger that lives only as long as the process.
+
+```sh
+target/release/noesis demo --db :memory:
+```
+
+Each CLI invocation is a separate process, so an in-memory attempt cannot be shown, verified, or forked by a later command. Use a file in a private scratch directory when you need more than one command.
+
+## Schema
+
+Opening a new file creates two `STRICT` tables.
+
+```sql
+CREATE TABLE attempts(seq INTEGER PRIMARY KEY,id TEXT NOT NULL UNIQUE,body TEXT NOT NULL,hash TEXT NOT NULL) STRICT;
+CREATE TABLE receipts(id TEXT PRIMARY KEY REFERENCES attempts(id),body TEXT NOT NULL,hash TEXT NOT NULL) STRICT;
+```
+
+| Table | Column | Meaning |
+| --- | --- | --- |
+| `attempts` | `seq` | Insertion order. History lists newest first by this column. |
+| `attempts` | `id` | The attempt ID, unique |
+| `attempts` | `body` | The attempt as compact canonical JSON |
+| `attempts` | `hash` | SHA-256 of `body` |
+| `receipts` | `id` | The attempt this receipt belongs to |
+| `receipts` | `body` | The receipt as compact canonical JSON |
+| `receipts` | `hash` | SHA-256 linking the receipt to the attempt hash |
+
+[Records](/docs/runtime/records) explains the bodies and how each hash is computed.
+
+## What every open does
+
+Each open sets three pragmas, then runs one immediate transaction.
+
+| Setting | Value |
+| --- | --- |
+| `busy_timeout` | 3000 ms |
+| `foreign_keys` | `ON` |
+| `synchronous` | `FULL` |
+
+Inside the transaction the ledger:
+
+- reads `user_version` and refuses anything other than `0` or `1` with `Unsupported ledger schema`, before writing anything;
+- creates the two tables in an empty version 0 file, or otherwise requires exactly two tables (`Unexpected ledger tables`) and checks that the expected columns exist;
+- installs any missing append-only trigger;
+- stamps `user_version` 1 on a version 0 file.
+
+A 0.1.0 ledger is version 0 with the same two tables, so opening it is a structural upgrade that rewrites no rows. See [Upgrading](/docs/reference/upgrading).
+
+## Append-only triggers
+
+Four triggers reject every `UPDATE` and `DELETE` on both tables.
+
+```sql
+CREATE TRIGGER no_UPDATE_receipts BEFORE UPDATE ON receipts BEGIN SELECT RAISE(ABORT,'Append-only ledger'); END;
+```
+
+Trying to change a row through SQLite fails:
+
+```sh
+sqlite3 ledger.sqlite "UPDATE receipts SET body='x' WHERE id='base';"
+```
+
+```text
+Error in 2nd command line argument: Append-only ledger
+```
+
+<Callout type="warn" title="Triggers are a guard, not a seal">
+
+Anyone who can write the database file can drop the triggers, replace rows, and recompute the hashes. The triggers stop routine edits through the schema. They do not make the file tamper-proof.
+
+</Callout>
+
+## Reservation before execution
+
+A run writes twice, in two separate autocommit transactions:
+
+1. `begin` inserts the attempt with `ON CONFLICT(id) DO NOTHING`. If the ID already exists, nothing is written and the runtime reads the existing decision.
+2. The checks execute with no transaction held.
+3. `finish` inserts the receipt.
+
+Because the reservation commits first, a second caller can see the attempt while its owner is still executing, and a crash between the two writes leaves an attempt with no receipt. That attempt reads as `unknown` and cannot be run again under the same ID. See [Recovery](/docs/runtime/recovery).
+
+## What is stored, in plaintext
+
+The attempt body contains the full program source, the bound facts, the revision label, the beliefs, the proposal, and the grant. Nothing is encrypted. There is no account system, retention policy, or deletion command.
+
+- Keep the ledger in a private directory.
+- Do not commit it. The repository ignores `.noesis/` and `*.sqlite*`, and the [pre-commit check](/docs/reference/secrets) rejects them even after a forced add.
+- Use `:memory:` or a disposable file for reports you do not want to keep.
+
+## Reads check integrity
+
+Every read recomputes the attempt hash from the stored body and, when a receipt exists, the receipt hash from the attempt hash and the receipt. A mismatch fails the read with `Attempt integrity check failed` or `Receipt integrity check failed`. History applies the same checks to each of the rows it lists.
+
+Next: [Records](/docs/runtime/records) for the fields inside each body.

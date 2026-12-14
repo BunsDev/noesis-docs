@@ -1,0 +1,7 @@
+{
+  "title": "Guide",
+  "description": "Start with one recorded decision",
+  "root": true,
+  "icon": "LuCompass",
+  "pages": ["---Start---", "getting-started", "install", "first-decision", "next-steps", "---Understand---", "concepts", "architecture", "scope-and-trust"]
+}

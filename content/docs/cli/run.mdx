@@ -1,0 +1,132 @@
+---
+title: run and fork
+description: Record one decision for a program and a report, or fork a saved attempt with new evidence.
+---
+
+`noesis run` plans a program against a report, applies the grant you pass on the command line, and writes one attempt and one receipt to the ledger. `noesis fork` does the same for the program of a saved attempt.
+
+```sh
+target/release/noesis run examples/patch.noe --input examples/patch.json --allow-assess --id base
+```
+
+## Flags
+
+| Flag | Required | Meaning |
+| --- | --- | --- |
+| `--input REPORT.json` | Yes | The [report](/docs/language/reports): a JSON object with `revision` and `facts`. Omitting it fails with `Pass --input REPORT.json`. |
+| `--allow-assess` | No | Grant `assess` for this attempt only. Without it an eligible proposal is recorded as `denied`. |
+| `--id KEY` | No | The attempt ID. Without it the runtime allocates a UUID. |
+| `--model NAME` | No | Ask the local Ollama service for the proposal. See [Model proposals](/docs/optional/model-proposals). |
+| `--json` | No | Print the full decision record instead of the terminal view. |
+| `--db FILE` | No | The [ledger](/docs/cli#choose-a-ledger) to write. |
+
+## Read the result
+
+```text
+Patch review   /   Hekate   ·   r08   ·   PASSED
+Assess a patch against its test report
+Passed 12   |   Tests 12   |   Stable true   |   Clean true
+  complete = true    (total > 0 and passed == total)
+  stable = true    (flaky == 0)
+  proposal assess via rule   ·   grant yes   ·   Wasm started
+  ✓ Every test passed
+  ✓ No flaky tests
+  ✓ Clean build
+All declared checks passed.
+Attempt  base
+```
+
+| Line | Source |
+| --- | --- |
+| `Patch review / Hekate · r08 · PASSED` | The view title, the familiar, the report's revision, and the receipt [status](/docs/runtime/statuses). |
+| `Assess a patch against its test report` | The program's intent. |
+| `Passed 12 \| Tests 12 \| …` | The fields the program's `view` shows, with their labels. |
+| `complete = true (…)` | One line per belief: name, value, and the rule that derived it. |
+| `proposal assess via rule` | The proposed action and who proposed it: `rule`, or `ollama:NAME` for a model. |
+| `grant yes` | Whether `--allow-assess` was passed for this attempt. |
+| `Wasm started` | `started` when the checks ran, `idle` when they did not, `unconfirmed` when no receipt exists yet. |
+| `✓` and `×` lines | One line per check that ran. Absent when the assessment did not start. |
+| `All declared checks passed.` | The receipt's reason. |
+| `Attempt base` | The attempt ID, followed by `fork of PARENT` for a fork. |
+
+## Withhold the grant
+
+The grant is a host decision, not something a program or a report can supply. Leave out `--allow-assess` and an eligible proposal is recorded as a denial. The checks never start.
+
+```sh
+target/release/noesis run examples/patch.noe --input examples/patch.json
+```
+
+```text
+Patch review   /   Hekate   ·   r08   ·   DENIED
+Assess a patch against its test report
+Passed 12   |   Tests 12   |   Stable true   |   Clean true
+  complete = true    (total > 0 and passed == total)
+  stable = true    (flaky == 0)
+  proposal assess via rule   ·   grant no   ·   Wasm idle
+The host did not grant assess for this attempt.
+Attempt  7e80f27b-7c74-47d8-93b6-0a663558724a
+```
+
+When the program's `propose assess when` condition is false, the result is `skipped` with the reason `The program condition is false.`, whether or not you passed `--allow-assess`.
+
+## Attempt IDs
+
+An ID starts with an ASCII letter or digit and continues with ASCII letters, digits, underscores, or hyphens, up to 64 characters in total. Anything else fails with `Invalid attempt ID`.
+
+IDs make a request repeatable:
+
+- **Same ID, same request.** The original record is returned unchanged. Nothing is dispatched a second time.
+- **Same ID, different request.** The command fails with `Attempt ID already belongs to a different request` and exits 64.
+
+A request is the same when the program source, the validated report, the parent, the grant, and the proposal all match. Changing only `--allow-assess` is a different request.
+
+## Fork a saved attempt
+
+`noesis fork` takes the ID of a saved attempt instead of a program path. It reads the program source from that attempt, so a fork can change the evidence and nothing else.
+
+```sh
+target/release/noesis fork base --input examples/regression.json --allow-assess --id changed
+```
+
+```text
+Patch review   /   Hekate   ·   r09   ·   FAILED
+Assess a patch against its test report
+Passed 11   |   Tests 12   |   Stable false   |   Clean true
+  complete = false    (total > 0 and passed == total)
+  stable = false    (flaky == 0)
+  proposal assess via rule   ·   grant yes   ·   Wasm started
+  × Every test passed
+  × No flaky tests
+  ✓ Clean build
+2 of 3 checks failed.
+Attempt  changed    fork of base
+```
+
+Three rules apply to every fork:
+
+- **No inherited grant.** A fork starts with no permission. Pass `--allow-assess` again or the fork is recorded as `denied`.
+- **The parent must exist.** An unknown parent ID fails with `No such attempt`.
+- **The parent must be resolved.** A parent whose status is `unknown` fails with `Resolve the missing receipt before forking`. See [Recovery](/docs/runtime/recovery).
+
+The parent record is never modified. Use [`noesis compare`](/docs/cli/inspect#compare-two-attempts) to see what changed between the two.
+
+## Model proposals
+
+`--model NAME` sends the intent, the facts, and the eligibility result to the local Ollama service before anything is reserved in the ledger. A model can propose `assess` or `abstain`. It cannot grant permission.
+
+`--model` and `--id` cannot be combined. The command fails with `Model runs receive fresh IDs. Omit --id.` A failed model request exits 64 and records nothing. Details are in [Model proposals](/docs/optional/model-proposals).
+
+## Exit codes
+
+`run` and `fork` are the only commands that map the assessment status to the exit code.
+
+| Exit | Receipt status |
+| --- | --- |
+| 0 | `passed` |
+| 1 | `failed` |
+| 2 | `denied`, `skipped`, or `blocked` |
+| 3 | `unknown` |
+| 64 | No decision was returned: invalid program, invalid report, ID conflict, missing file, or another error |
+
+A failed assessment is a completed decision, so exit 1 still means the record was saved. See [Exit codes](/docs/cli/exit-codes) for scripting.

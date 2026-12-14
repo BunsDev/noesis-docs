@@ -1,0 +1,137 @@
+---
+title: Diagnostics
+description: How Noesis reports invalid programs and reports, with the exact messages and where each surface shows them.
+---
+
+Every rejected program or report produces one diagnostic. Parsing stops at the first problem, so fix it and check again. A diagnostic never creates an attempt or a receipt.
+
+## Anatomy
+
+| Field | Meaning |
+| --- | --- |
+| `message` | The human-readable text. Source diagnostics start with `LINE:COLUMN` and two spaces. |
+| `phase` | Which stage rejected the input. |
+| `line` | One-based line, present for located source diagnostics. |
+| `column` | One-based column, present with `line`. |
+
+Columns count UTF-16 code units, the same unit browsers and most editors use. A character outside the Basic Multilingual Plane advances the column by two. In `familiar X { intent "🧪" @`, the stray `@` is reported at column 26.
+
+The location is the token where the rule failed:
+
+- A missing keyword or bracket points at the token found in its place. End of file is written `<end>`.
+- A type error in a binary expression points at the operator.
+- A duplicate declaration or a count limit points at the declaring keyword, such as `input` or `check`.
+- An invalid label points at the opening quote.
+- A predicate-level error, such as a non-boolean result, points at the first token of the predicate.
+
+## Phases
+
+| Phase | Raised when |
+| --- | --- |
+| `source` | The program text fails to lex, parse, or type-check, or exceeds a source limit. |
+| `binding` | `facts` is not an object, an input is missing, or a value has the wrong type or range. |
+| `validation` | A general rule fails: report shape, revision, an undeclared fact, an attempt ID, an explicit grant, or a record check. |
+| `storage` | The ledger cannot be read or written, or a requested attempt does not exist. |
+
+Other phases exist for narrower stages: `wasm validation` and `execution` in the sandbox, `model` for the optional local adapter, `cli` for argument values, and `json` and `program` for malformed SDK transport input.
+
+## Source messages
+
+| Message | Cause |
+| --- | --- |
+| `Expected X, found Y` | A required keyword or punctuation mark is missing or misplaced. Also covers unsupported effects and backends, such as `Expected assess, found publish` and `Expected wasm, found host`. |
+| `Unexpected character or unterminated string` | A character outside the lexical grammar, or a string that does not close on its line. |
+| `Expected an available identifier` | A name that is reserved, longer than 48 characters, or not a name at all. |
+| `Expected a short, printable quoted string` | A label that is empty, longer than 120 UTF-16 code units, not valid JSON string syntax, or contains control or formatting characters. |
+| `Expected int or bool` | An input declared with any other type. |
+| `Duplicate declaration NAME` | An input or belief name declared twice. |
+| `Unknown or forward reference NAME` | A name used before it is declared, or never declared. Applies to predicates and to `show`. |
+| `Declare at least one input` | No `input` before the first belief or the guard. |
+| `Declare at least one check` | No `check` after `sandbox wasm`. |
+| `Declare at least one view field` | An empty `view` block. |
+| `At most 32 inputs` | A 33rd `input`. |
+| `At most 32 beliefs` | A 33rd `belief`. |
+| `Expected up to 32 distinct checks` | A 33rd `check`, or a repeated check label. |
+| `Expected up to 12 distinct view fields` | A 13th `show`, or a repeated field name or field label. |
+| `Integer out of range` | A literal above 2,147,483,647. |
+| `not takes a boolean` | `not` applied to an `int`. |
+| `OP expects two TYPE operands` | Operand types do not match the operator, for example `> expects two int operands`. |
+| `Expected a boolean expression` | A predicate whose result is an `int`. |
+| `Expression exceeds 128 tokens` | One predicate is too long. |
+| `Expression nesting exceeds 32` | One predicate nests too deeply. |
+| `Program exceeds 2048 tokens` | The whole program is too long. |
+| `Expected up to 32 KiB of Noesis source` | The source is larger than 32,768 bytes, or is not a string. This message has no line or column. |
+
+## Report messages
+
+| Message | Phase | Cause |
+| --- | --- | --- |
+| `Expected only revision and facts` | `validation` | The report is not an object with exactly those two keys. |
+| `Invalid revision` | `validation` | The revision is not a string, or breaks the [revision rules](/docs/language/reports#revision). |
+| `Expected a facts object` | `binding` | `facts` is an array, a scalar, or `null`. |
+| `Missing input NAME` | `binding` | A declared input has no fact. Reported for the first missing input in declaration order. |
+| `Expected int for NAME` | `binding` | The fact is not a whole number from 0 through 2,147,483,647. |
+| `Expected bool for NAME` | `binding` | The fact is not `true` or `false`. |
+| `Unexpected input field` | `validation` | `facts` contains a key that no input declares. |
+
+Report diagnostics have no line or column. A report file that is not valid JSON fails earlier, in the surface that reads it.
+
+## How each surface reports them
+
+### CLI
+
+The message is written to standard error after `Noesis ·`, and the process exits with code 64. `--json` does not change this.
+
+```sh
+target/release/noesis check bad.noe
+```
+
+```text
+Noesis · 12:11  Expected wasm, found host
+```
+
+A report that is not valid JSON produces the JSON parser's own message on the same channel, also with exit 64. See [Exit codes](/docs/cli/exit-codes).
+
+### Local API
+
+`POST /api/preview` and `POST /api/run` answer with HTTP 400. The body carries the diagnostic fields and repeats the message under `error`.
+
+```json
+{
+  "message": "1:1  Expected familiar, found FAKE",
+  "line": 1,
+  "column": 1,
+  "phase": "source",
+  "error": "1:1  Expected familiar, found FAKE"
+}
+```
+
+`line` and `column` are omitted when the diagnostic has no location:
+
+```json
+{ "message": "Missing input total", "phase": "binding", "error": "Missing input total" }
+```
+
+See [Errors](/docs/api/errors).
+
+### Node SDK
+
+Functions throw a `Diagnostic`, a subclass of `Error` with `phase` and optional `line` and `column`.
+
+```ts
+import { parse, Diagnostic } from "noesis-local"
+
+try {
+  parse(source)
+} catch (e) {
+  if (e instanceof Diagnostic) console.error(e.phase, e.line, e.column, e.message)
+}
+```
+
+See [Types](/docs/sdk/types#diagnostic).
+
+### Workbench
+
+The editor shows the diagnostic as an alert and disables the run controls until the draft is valid. Selecting a source diagnostic moves the cursor to its location. See [Drafts](/docs/workbench/drafts).
+
+Next: [Examples](/docs/language/examples).

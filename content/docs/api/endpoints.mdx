@@ -1,0 +1,186 @@
+---
+title: Endpoints
+description: Request and response shapes for the five local API endpoints, with runnable curl examples.
+---
+
+The examples assume a running studio and the two variables from [Local API](/docs/api#the-session-header). They use `jq` to build request bodies, because program source must be sent as a JSON string.
+
+```sh
+ORIGIN=http://127.0.0.1:4173
+TOKEN=$(curl -s "$ORIGIN/" | sed -n 's/.*name="noesis-session" content="\([a-f0-9]*\)".*/\1/p')
+```
+
+Response types are named after the [SDK contracts](/docs/sdk/types). A contract test type-checks live responses against them.
+
+## GET /api/examples
+
+Returns the three embedded examples as an array of `Example`: `name`, `source`, and `evidence`. Nothing is read from disk at request time.
+
+```sh
+curl -s -H "X-Noesis: $TOKEN" "$ORIGIN/api/examples" | jq -c 'map({name, facts: .evidence.facts})'
+```
+
+```json
+[
+  {"name":"patch","facts":{"total":12,"passed":12,"flaky":0,"clean":true}},
+  {"name":"research","facts":{"sources":6,"primary":2,"unattributed":1,"reviewed":false}},
+  {"name":"continuity","facts":{"expectedSession":42,"observedSession":41,"expectedRun":130,"observedRun":130,"hasReply":true,"withdrawn":false}}
+]
+```
+
+## GET /api/history
+
+Returns the newest 50 attempts as an array of `HistoryRow`, newest first. An empty ledger returns `[]`.
+
+```sh
+curl -s -H "X-Noesis: $TOKEN" "$ORIGIN/api/history"
+```
+
+```json
+[
+  {
+    "id": "api-fork",
+    "parent": "api-base",
+    "title": "Patch review",
+    "familiar": "Hekate",
+    "revision": "r09",
+    "status": "failed",
+    "createdAt": "2026-12-14T07:36:43.403Z"
+  },
+  {
+    "id": "api-base",
+    "parent": null,
+    "title": "Patch review",
+    "familiar": "Hekate",
+    "revision": "r08",
+    "status": "passed",
+    "createdAt": "2026-12-14T07:36:43.338Z"
+  }
+]
+```
+
+An attempt that has no receipt yet is listed with status `unknown`. Older attempts are not listed but remain readable by ID.
+
+## GET /api/runs/ID
+
+Returns a `Detail` for one attempt.
+
+| Field | Contents |
+| --- | --- |
+| `record` | The full `Decision`: source, evidence, plan, proposal, grant, sandbox identity, receipt, and both digests. |
+| `diff` | The `Comparison` with the parent, or `null` when the attempt has no parent. |
+| `validation` | The result of verifying the record: `id`, `status`, and `verified`. |
+
+```sh
+curl -s -H "X-Noesis: $TOKEN" "$ORIGIN/api/runs/api-fork" \
+  | jq '{record: (.record | {id, parent, granted, proposal}), status: .diff.status, validation}'
+```
+
+```json
+{
+  "record": {
+    "id": "api-fork",
+    "parent": "api-base",
+    "granted": true,
+    "proposal": { "by": "rule", "action": "assess" }
+  },
+  "status": ["passed", "failed"],
+  "validation": { "verified": true, "status": "failed", "id": "api-fork" }
+}
+```
+
+An ID that does not exist returns 404. An ID that breaks the identifier rules returns 400 with `Invalid attempt ID`. `validation.verified` is `false` for an attempt whose status is `unknown`.
+
+## POST /api/preview
+
+Plans a draft and returns its `Snapshot`. Nothing is written, and no check runs.
+
+| Body field | Required | Meaning |
+| --- | --- | --- |
+| `source` | Yes | Program text as a string. |
+| `evidence` | Yes | The report object. |
+| `includeProposal` | No | When `true`, the response is a `Preview`: the snapshot plus the rule `proposal`. |
+
+```sh
+jq -n --rawfile source examples/patch.noe --slurpfile evidence examples/patch.json \
+  '{source: $source, evidence: $evidence[0], includeProposal: true}' |
+curl -s "$ORIGIN/api/preview" \
+  -H "X-Noesis: $TOKEN" -H "Origin: $ORIGIN" -H "Content-Type: application/json" \
+  --data-binary @- | jq '{sourceHash, evidenceHash, guard, proposal}'
+```
+
+```json
+{
+  "sourceHash": "1ad5cfbc1841175b3e622472b62741ec615991099c6c602a3f2bf31e23a868f5",
+  "evidenceHash": "b3dcc8eecd57869e31e085682313ee8fe3cf6b26b98537de397f0e1435e9d797",
+  "guard": { "rule": "total > 0", "depends": ["total"], "value": true },
+  "proposal": { "by": "rule", "action": "assess" }
+}
+```
+
+The full snapshot also contains `engine`, `familiar`, `intent`, the bound `evidence`, `beliefs` with values, the `view`, and the check `rules`. Without `includeProposal`, the `proposal` key is absent.
+
+An invalid program or report returns 400 with a diagnostic. See [Errors](/docs/api/errors).
+
+## POST /api/run
+
+Records one attempt and returns the same `Detail` that `GET /api/runs/ID` would return for it.
+
+| Body field | Required | Meaning |
+| --- | --- | --- |
+| `id` | Yes | A new attempt ID, as a string. |
+| `granted` | Yes | An explicit boolean. `true` allows the assessment for this ID only. |
+| `source` | Yes | Program text. |
+| `evidence` | Yes | The report object. |
+| `parent` | No | The ID of the attempt to fork. The source must match the parent's source. |
+
+Any other field is ignored, including `suggestion`. A request without a string `id` and a boolean `granted` returns 400 with `Provide an attempt ID and grant decision`.
+
+```sh
+jq -n --rawfile source examples/patch.noe --slurpfile evidence examples/patch.json \
+  '{id: "api-base", source: $source, evidence: $evidence[0], granted: true}' |
+curl -s "$ORIGIN/api/run" \
+  -H "X-Noesis: $TOKEN" -H "Origin: $ORIGIN" -H "Content-Type: application/json" \
+  --data-binary @- | jq '{id: .record.id, status: .record.receipt.status, sandbox: .record.sandbox, diff, validation}'
+```
+
+```json
+{
+  "id": "api-base",
+  "status": "passed",
+  "sandbox": {
+    "backend": "wasm",
+    "moduleHash": "c779917614d3fd81247cae3efe4fe074c532a8f962138aec0855b645b20b5141",
+    "imports": 0
+  },
+  "diff": null,
+  "validation": { "verified": true, "status": "passed", "id": "api-base" }
+}
+```
+
+### Outcomes are not errors
+
+A completed decision returns HTTP 200 whatever its status. A fork that fails its checks, a denial, and an abstention are all recorded results.
+
+```sh
+jq -n --rawfile source examples/patch.noe --slurpfile evidence examples/regression.json \
+  '{id: "api-fork", parent: "api-base", source: $source, evidence: $evidence[0], granted: true}' |
+curl -s "$ORIGIN/api/run" \
+  -H "X-Noesis: $TOKEN" -H "Origin: $ORIGIN" -H "Content-Type: application/json" \
+  --data-binary @- | jq '{status: .record.receipt.status, changed: [.diff.checks[].name]}'
+```
+
+```json
+{
+  "status": "failed",
+  "changed": ["Every test passed", "No flaky tests"]
+}
+```
+
+### Repeating a request
+
+Sending the same `id` with identical parameters returns the stored `Detail` and executes nothing. Sending the same `id` with any different parameter returns 400 with `Attempt ID already belongs to a different request`.
+
+Preview and run are separate requests. A preview does not reserve an ID, and a grant applies only to the ID it was sent with.
+
+Next: [Errors](/docs/api/errors).

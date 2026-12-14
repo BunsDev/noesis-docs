@@ -1,0 +1,244 @@
+---
+title: Types
+description: The TypeScript contracts for programs, plans, decisions, comparisons, and errors.
+---
+
+The SDK re-exports every type from `packages/sdk/src/contracts.ts`. The same shapes are what the CLI prints with `--json` and what the [local API](/docs/api/endpoints) returns, and a contract test type-checks live payloads against them.
+
+```ts
+import type { Decision, Evidence, Plan, Request } from "noesis-local"
+```
+
+## Values and evidence
+
+```ts
+export type Scalar = boolean | number;
+export type Type = "bool" | "int";
+export interface Evidence {
+  revision: string;
+  facts: Record<string, Scalar>;
+}
+```
+
+See [Reports](/docs/language/reports) for the validation rules.
+
+## Programs
+
+```ts
+export type Expression =
+  | { kind: "const"; value: Scalar; type: Type }
+  | { kind: "ref"; name: string; index: number; type: Type }
+  | { kind: "not"; arg: Expression; type: "bool" }
+  | {
+      kind: "binary";
+      op: "and" | "or" | "==" | "!=" | "<" | ">" | "<=" | ">=";
+      left: Expression;
+      right: Expression;
+      type: "bool";
+    };
+export interface Rule {
+  rule: string;
+  depends: string[];
+  line: number;
+}
+export interface Predicate extends Rule {
+  node: Expression;
+}
+export interface Field {
+  name: string;
+  label: string;
+}
+export interface Program {
+  familiar: string;
+  intent: string;
+  inputs: { name: string; type: Type }[];
+  beliefs: (Predicate & { name: string })[];
+  when: Predicate;
+  checks: (Predicate & { label: string })[];
+  view: { title: string; fields: Field[] };
+}
+```
+
+A `ref` node carries the `index` of its scalar slot: inputs first in declaration order, then beliefs.
+
+## Plans
+
+```ts
+export interface Snapshot {
+  engine: "noesis/0.1";
+  familiar: string;
+  intent: string;
+  sourceHash: string;
+  evidenceHash: string;
+  evidence: Evidence;
+  beliefs: (Rule & { name: string; value: boolean })[];
+  view: { title: string; fields: (Field & { value: Scalar })[] };
+  guard: Omit<Rule, "line"> & { value: boolean };
+  rules: (Rule & { label: string })[];
+}
+export interface Plan {
+  program: Program;
+  values: Scalar[];
+  snapshot: Snapshot;
+}
+export interface Preview extends Snapshot {
+  proposal: Proposal;
+}
+```
+
+The engine string is `noesis/0.1` in version 0.2. The record format did not change, so decisions written by either version verify in both.
+
+## Requests and proposals
+
+```ts
+export interface Proposal {
+  by: "rule" | `ollama:${string}`;
+  action: "assess" | "abstain";
+}
+export interface Suggestion extends Proposal {
+  by: `ollama:${string}`;
+  sourceHash: string;
+  evidenceHash: string;
+}
+export interface Request {
+  source: string;
+  evidence: Evidence;
+  id?: string;
+  parent?: string | null;
+  granted?: boolean;
+  suggestion?: Suggestion | null;
+}
+```
+
+<TypeTable
+  type={{
+    source: { type: 'string', description: 'Program text, up to 32 KiB.', required: true },
+    evidence: { type: 'Evidence', description: 'The report to bind.', required: true },
+    id: { type: 'string', description: 'Attempt ID. A UUID is allocated when omitted.' },
+    parent: { type: 'string | null', description: 'ID of the attempt to fork. The source must match.', default: 'null' },
+    granted: { type: 'boolean', description: 'Whether the host grants assess for this attempt.', default: 'false' },
+    suggestion: { type: 'Suggestion | null', description: 'A model proposal bound to this source and evidence by hash.', default: 'null' },
+  }}
+/>
+
+## Decisions
+
+```ts
+export type Status = "passed" | "failed" | "denied" | "skipped" | "blocked" | "unknown";
+export interface Receipt {
+  status: Status;
+  reason: string;
+  started: boolean | null;
+  checks: (Rule & { label: string; passed: boolean })[];
+  finishedAt: string | null;
+}
+export interface Attempt extends Snapshot {
+  id: string;
+  key: string;
+  parent: string | null;
+  createdAt: string;
+  source: string;
+  proposal: Proposal;
+  granted: boolean;
+  sandbox: { backend: "wasm"; moduleHash: string | null; imports: 0 | null };
+}
+export interface Decision extends Attempt {
+  attemptHash: string;
+  receiptHash: string | null;
+  receipt: Receipt;
+}
+```
+
+| Field | Notes |
+| --- | --- |
+| `key` | Digest of the request: engine, source hash, evidence hash, parent, grant, and proposal. Two requests with the same key are the same request. |
+| `sandbox.moduleHash` | SHA-256 of the compiled module. `null` unless the module was prepared for this attempt. |
+| `sandbox.imports` | `0` when a module was prepared, otherwise `null`. |
+| `receipt.started` | `true` when the checks were dispatched, `false` when the attempt ended before dispatch, `null` when no receipt exists yet. |
+| `receipt.checks` | One entry per check when the assessment completed. Empty for every other status. |
+| `receiptHash` | `null` only for a reserved attempt with no receipt. |
+| `createdAt`, `finishedAt` | UTC timestamps in ISO 8601 form with milliseconds. |
+
+An `Attempt` is the part that is reserved before execution. A `Decision` is what reads return: the attempt, its receipt, and both digests. See [Records](/docs/runtime/records).
+
+## Reads and comparisons
+
+```ts
+export interface Validation {
+  id: string;
+  status: Status;
+  verified: boolean;
+}
+export interface HistoryRow {
+  id: string;
+  parent: string | null;
+  title: string;
+  familiar: string;
+  revision: string;
+  status: Status;
+  createdAt: string;
+}
+export interface Change<T> {
+  name: string;
+  from: T;
+  to: T;
+}
+export interface Comparison {
+  facts: Change<Scalar>[];
+  beliefs: Change<boolean>[];
+  checks: Change<boolean | null>[];
+  revision: [string, string];
+  status: [Status, Status];
+  grant: [boolean, boolean];
+  planner: [string, string];
+  proposal: [string, string];
+}
+```
+
+## Local API payloads
+
+```ts
+export interface Detail {
+  record: Decision;
+  diff: Comparison | null;
+  validation: Validation;
+}
+export interface Example {
+  name: string;
+  source: string;
+  evidence: Evidence;
+}
+```
+
+`Detail` is what `GET /api/runs/ID` and `POST /api/run` return. `diff` is the comparison with the parent, or `null` for an attempt with no parent.
+
+## Diagnostic
+
+```ts
+export declare class Diagnostic extends Error {
+  readonly line?: number;
+  readonly column?: number;
+  readonly phase?: string;
+}
+```
+
+Every rejected input surfaces as a `Diagnostic`. Its `name` is `"Diagnostic"`.
+
+| Property | Contents |
+| --- | --- |
+| `message` | The text. Located source diagnostics start with `LINE:COLUMN` and two spaces. |
+| `phase` | The stage that rejected the input, such as `source`, `binding`, `validation`, or `storage`. |
+| `line`, `column` | One-based position for located source diagnostics, otherwise `undefined`. Columns count UTF-16 code units. |
+
+```ts
+import { Diagnostic, plan } from "noesis-local"
+
+try {
+  plan(source, { revision: "r1", facts: {} })
+} catch (e) {
+  if (!(e instanceof Diagnostic)) throw e
+  console.error(e.phase, e.message) // binding Missing input total
+}
+```
+
+Errors that are not diagnostics, such as calling a method on a closed ledger, are thrown as plain `Error` objects. The full message catalogue is in [Diagnostics](/docs/language/diagnostics).

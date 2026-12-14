@@ -1,0 +1,66 @@
+---
+title: History
+description: Browse and search the newest saved runs, reopen a record, and understand what survives a reload.
+---
+
+**Run history** in the sidebar lists saved decisions from the ledger studio was started with. On a narrow screen, open it with the menu button in the header.
+
+## The list
+
+The list holds the 50 newest attempts, newest first. Each entry shows:
+
+- A dot colored by status.
+- The view title, for example `Patch review`.
+- The revision, the status, and the local time the attempt was created.
+
+Hover an entry to see its full attempt ID. Older attempts stay in the ledger. Reach them by ID with [`noesis show`](/docs/cli/inspect#show-one-attempt).
+
+The list refreshes after every decision you record in the page. Decisions made elsewhere, such as CLI runs against the same ledger, appear when you select the refresh button next to the heading or reload the page. An empty ledger shows `Saved decisions appear here.`
+
+## Search
+
+The search box filters the loaded entries as you type. It matches a case-insensitive substring of any of:
+
+| Field | Example |
+| --- | --- |
+| Title | `patch` |
+| Attempt ID | `7e80f27b` |
+| Familiar | `hekate` |
+| Revision | `r09` |
+| Status | `denied` |
+
+Search covers only the 50 entries in the list, not the whole ledger. `No matching runs.` means nothing in those entries matched. The search box is cleared when you record a decision.
+
+## Open a saved run
+
+Select an entry to restore it. The editor loads the saved program and evidence as read only, and the inspector shows the record:
+
+- A run with a parent opens on **Changes**.
+- Any other run opens on **Overview**.
+
+Opening a run also re-verifies it. A record that fails its integrity or consistency checks is not shown. The page reports the error instead.
+
+From an open run you can **Export JSON**, or select **Fork evidence** to start a new draft from it. Both are described in [Inspect](/docs/workbench/inspect) and [Decisions](/docs/workbench/decisions#fork-evidence).
+
+## What survives a reload
+
+| State | After reloading the tab |
+| --- | --- |
+| The saved run you have open | Restored. The page remembers the selected run for that browser tab. |
+| A draft or a fork you are editing | Lost. The page returns to the Patch review draft. |
+| Search text | Cleared. |
+| Saved decisions | Unaffected. They are in the ledger. |
+
+The remembered selection is per tab. A new tab starts on the Patch review draft.
+
+Restarting studio issues a new session value, so a tab left open from before the restart is refused until you reload it. The alert at the top of the page has a **Reload** button for this.
+
+## Runs made with a model proposal
+
+A run recorded through the CLI with `--model` appears in history like any other. Its Trace shows the proposal's author as `ollama:NAME`.
+
+Forking it in the workbench does not call a model. The browser records rule proposals only, so the fork's proposal comes from the program's condition and is attributed to `rule`. See [Model proposals](/docs/optional/model-proposals).
+
+## Storage
+
+The sidebar's footer reads **Local SQLite ledger**. History is stored as plaintext on this machine, with no encryption, accounts, or retention policy. See [Ledger](/docs/runtime/ledger).

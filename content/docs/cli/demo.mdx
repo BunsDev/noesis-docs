@@ -1,0 +1,81 @@
+---
+title: demo
+description: Record a pass, a failed fork, and a denial from the embedded patch example, and confirm all three outcomes.
+---
+
+`noesis demo` records three decisions from the patch review example that is compiled into the binary. It needs no files and no flags, and it is the quickest way to confirm that a build works end to end.
+
+```sh
+target/release/noesis demo --db :memory:
+```
+
+## What it records
+
+| Order | Request | Expected status |
+| --- | --- | --- |
+| 1 | The patch program with its report (`r08`), granted. | `passed` |
+| 2 | A fork of the first attempt with the regression report (`r09`), granted. | `failed` |
+| 3 | The patch program with its original report again, not granted. | `denied` |
+
+Each attempt gets a fresh UUID. After the third run the command asserts that the three statuses are exactly `passed`, `failed`, and `denied`. If they are not, it fails with `Demo outcomes differ from expectations` and exits 64. Otherwise it prints the three decisions and exits 0, even though one of them failed and one was denied.
+
+```text
+Patch review   /   Hekate   ·   r08   ·   PASSED
+Assess a patch against its test report
+Passed 12   |   Tests 12   |   Stable true   |   Clean true
+  complete = true    (total > 0 and passed == total)
+  stable = true    (flaky == 0)
+  proposal assess via rule   ·   grant yes   ·   Wasm started
+  ✓ Every test passed
+  ✓ No flaky tests
+  ✓ Clean build
+All declared checks passed.
+Attempt  b76e7cc9-5490-4494-8b70-c37662ada119
+
+Patch review   /   Hekate   ·   r09   ·   FAILED
+Assess a patch against its test report
+Passed 11   |   Tests 12   |   Stable false   |   Clean true
+  complete = false    (total > 0 and passed == total)
+  stable = false    (flaky == 0)
+  proposal assess via rule   ·   grant yes   ·   Wasm started
+  × Every test passed
+  × No flaky tests
+  ✓ Clean build
+2 of 3 checks failed.
+Attempt  73fdc73e-14b8-452d-9b84-a24a5a5a6930    fork of b76e7cc9-5490-4494-8b70-c37662ada119
+
+Patch review   /   Hekate   ·   r08   ·   DENIED
+Assess a patch against its test report
+Passed 12   |   Tests 12   |   Stable true   |   Clean true
+  complete = true    (total > 0 and passed == total)
+  stable = true    (flaky == 0)
+  proposal assess via rule   ·   grant no   ·   Wasm idle
+The host did not grant assess for this attempt.
+Attempt  0ac03b49-07c9-437f-ade2-e0b8a3fda995
+
+Open the workbench with npm start to inspect these decisions.
+```
+
+[`run` and `fork`](/docs/cli/run#read-the-result) explain each line.
+
+## Where it writes
+
+Without `--db`, demo writes to the [default ledger](/docs/cli#choose-a-ledger): `NOESIS_DB` when set, otherwise `.noesis/ledger.sqlite` under the current directory. That is the same ledger `noesis studio` reads from the same directory, so the three decisions appear in the workbench's run history. Every demo run adds three more attempts.
+
+To try it without keeping anything, use an in-memory ledger:
+
+```sh
+npm run demo -- --db :memory:
+```
+
+`npm run demo` runs the command through `cargo run`, so it compiles a debug build when needed. The release binary gives the same result.
+
+## Machine-readable output
+
+`--json` prints an array of the three full decision records in the order above, and omits the closing hint.
+
+```sh
+target/release/noesis demo --db :memory: --json
+```
+
+Next: make the same three decisions yourself in [First decision](/docs/guide/first-decision).

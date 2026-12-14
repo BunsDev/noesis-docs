@@ -1,0 +1,94 @@
+---
+title: Glossary
+description: Short definitions of the terms used across the Noesis language, runtime, and records.
+---
+
+Terms are listed alphabetically. Each entry links to the page that defines it in full.
+
+## Assess
+
+The only effect in the language. To assess is to run a program's declared checks over one bound report in the sandbox. A program proposes it with `propose assess when`, and the host must grant it for each attempt. See [Runtime](/docs/runtime).
+
+## Attempt
+
+One request to decide, identified by an attempt ID. The attempt is written to the ledger before any check runs and holds the program, the bound report, the beliefs, the proposal, and the grant. See [Records](/docs/runtime/records#attempt-fields).
+
+## Attempt ID
+
+A label of up to 64 ASCII letters, digits, underscores, or hyphens, starting with a letter or digit. You supply one or the runtime allocates a UUID. Repeating an ID returns the stored decision for an identical request and is rejected for a different one. See [Recovery](/docs/runtime/recovery#what-attempt-ids-deduplicate).
+
+## Belief
+
+A named boolean expression over inputs and earlier beliefs, declared with `belief`. Beliefs are computed by the host for every plan, whether or not an assessment is granted. They are declared expressions, not observations of a model's internals. See [Programs](/docs/language/programs).
+
+## Check
+
+A labeled boolean expression declared with `check`. Checks are the only code compiled to WebAssembly, and each one contributes a `passed` value to the receipt. See [Sandbox](/docs/runtime/sandbox).
+
+## Decision
+
+An attempt together with its receipt: the complete record of what the runtime did for one request. Also called a record. See [Records](/docs/runtime/records).
+
+## Evidence
+
+The JSON report supplied with a program. It has exactly two keys, `revision` and `facts`, and the facts must match the program's declared inputs by name and type. Noesis evaluates the report as given and cannot establish that it is true. Also called a report. See [Reports](/docs/language/reports).
+
+## Familiar
+
+The name on a program, declared with `familiar NAME`. It labels decisions in history and in records. It carries no authority and no identity beyond the label. See [Programs](/docs/language/programs).
+
+## Fork
+
+A new attempt that names an existing decision as its parent. A fork keeps the parent's program exactly, takes a new report, and starts with no grant. The parent is never changed. Unresolved attempts cannot be forked. See [run and fork](/docs/cli/run).
+
+## Grant
+
+The host's permission to assess, given as an explicit boolean for one attempt: `--allow-assess` on the CLI, **Allow & run** in the workbench, or `granted: true` in the SDK. A grant is never a value in a program, a report, or a model response, and it is never inherited. See [Statuses](/docs/runtime/statuses#decision-order).
+
+## Guard
+
+The proposal condition: the boolean expression after `propose assess when`. When it is false the decision is `skipped` regardless of the grant. Records store it under `guard`. See [Statuses](/docs/runtime/statuses).
+
+## Ledger
+
+The local SQLite database that stores attempts and receipts, by default `.noesis/ledger.sqlite` under the working directory. It is append-only through its schema and stores everything in plaintext. See [Ledger](/docs/runtime/ledger).
+
+## Proposal
+
+The planner's suggested action for an attempt, `assess` or `abstain`, with who proposed it: `rule` for the deterministic condition or `ollama:NAME` for an optional local model. A proposal is a suggestion. Only a grant lets it proceed. See [Model proposals](/docs/optional/model-proposals).
+
+## Receipt
+
+The outcome of an attempt: status, reason, whether the worker started, each check's result, and a finish time. It is written after execution and linked to the attempt by a hash. An attempt without a receipt reads as `unknown`. See [Records](/docs/runtime/records#receipt-fields).
+
+## Report
+
+See [Evidence](#evidence).
+
+## Revision
+
+An opaque label on a report, up to 80 ASCII characters. It names the version of the facts you supplied, appears in history, and is part of the evidence hash. Noesis does not interpret it. See [Reports](/docs/language/reports).
+
+## Sandbox
+
+The execution backend for checks, declared with `sandbox wasm`. The host compiles checks to an import-free WebAssembly module and runs it in an in-process, fuel-bounded interpreter. It bounds the generated instructions, not the host process. See [Sandbox](/docs/runtime/sandbox).
+
+## Snapshot
+
+The deterministic part of a decision, computed from a program and a report without writing anything: the hashes, bound evidence, beliefs, view, guard, and rules. `plan` in the SDK and the preview endpoint return it. See [Records](/docs/runtime/records#attempt-fields).
+
+## Status
+
+The one-word outcome in a receipt: `passed`, `failed`, `denied`, `skipped`, `blocked`, or `unknown`. See [Statuses](/docs/runtime/statuses).
+
+## Verification
+
+Replaying a record from its own contents and comparing the result with what was stored. A verified record is internally consistent. It is not signed and proves nothing about where it came from. See [Verification](/docs/runtime/verification).
+
+## View
+
+The titled list of fields a program chooses to display, declared with `view`. The CLI summary line and the workbench overview show these fields. A view affects presentation only. See [Programs](/docs/language/programs).
+
+## Worker
+
+The prepared WebAssembly instance that executes a program's checks for one granted attempt. Its result is accepted only when it matches the host evaluator's. See [Runtime](/docs/runtime#two-evaluators-one-parser).

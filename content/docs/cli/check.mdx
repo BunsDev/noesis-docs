@@ -1,0 +1,66 @@
+---
+title: check
+description: Parse and type-check a program and prepare its Wasm module without recording a decision.
+---
+
+`noesis check` answers one question: is this program valid? It reads no report, opens no ledger, and records nothing.
+
+```sh
+target/release/noesis check examples/patch.noe
+```
+
+```text
+Valid · Hekate · 3 checks · 0 Wasm imports
+```
+
+The line names the familiar, the number of declared checks, and the import count of the prepared module.
+
+## What it validates
+
+1. **Parsing and type checking.** The whole program is parsed against the [grammar](/docs/language/programs), every expression is typed, and the [limits](/docs/language/limits) are enforced.
+2. **Wasm preparation.** The compiler emits one function per check, then the same preparation path that a granted run uses validates and instantiates the module with no imports.
+
+A program that passes `check` can be planned and, when granted, assessed. `check` does not evaluate beliefs or checks, because it has no facts to evaluate them against.
+
+## Machine-readable output
+
+```sh
+target/release/noesis check examples/patch.noe --json
+```
+
+```json
+{
+  "familiar": "Hekate",
+  "checks": 3,
+  "imports": 0
+}
+```
+
+## Failures
+
+A diagnostic is printed to standard error with a one-based `line:column` position where one is available, and the command exits 64.
+
+```sh
+target/release/noesis check broken.noe
+```
+
+```text
+Noesis · 5:11  Expected wasm, found host
+```
+
+A missing or unreadable file reports the operating system error and also exits 64:
+
+```text
+Noesis · No such file or directory (os error 2)
+```
+
+`--json` does not change error output. Read [Diagnostics](/docs/language/diagnostics) for the messages the parser produces.
+
+## Arguments
+
+| Argument | Required | Meaning |
+| --- | --- | --- |
+| `PROGRAM.noe` | Yes | Path to a UTF-8 Noesis source file. |
+| `--json` | No | Print the summary as JSON. |
+
+Next: record a decision with [`noesis run`](/docs/cli/run).

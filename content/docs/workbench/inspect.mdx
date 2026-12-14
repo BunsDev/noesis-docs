@@ -1,0 +1,92 @@
+---
+title: Inspect
+description: Read a decision's overview, trace, hashes, and fork comparison, and export the full record.
+---
+
+The inspector on the right has three tabs: **Overview**, **Trace**, and **Changes**. For a draft they describe the preview. For a saved run they describe the record. A banner at the top of Overview and Trace shows the status and the reason.
+
+## Overview
+
+| Block | Shows |
+| --- | --- |
+| Fields | The values the program's `view` declares, under their labels. |
+| **Derived beliefs** | Each belief with its rule and its value. |
+| **Declared checks** | Each check with its rule and its result. |
+
+A check's result is one of:
+
+| Result | Meaning |
+| --- | --- |
+| `passed`, `failed` | The assessment ran and this is the recorded result. |
+| `not run` | The decision was saved without an assessment: denied, skipped, or blocked. |
+| `unknown` | The attempt has no dependable receipt. |
+| `pending` | You are looking at a draft. |
+
+## Trace
+
+Trace lists the **Decision path** in order.
+
+| Row | Values | Reads as |
+| --- | --- | --- |
+| **1 · Eligibility** | `true`, `false` | The result of the program's `propose assess when` condition, shown with the rule. |
+| **2 · Proposal** | `assess`, `abstain` | The proposed action and who proposed it: `rule`, or `ollama:NAME` for a record made with a CLI model proposal. |
+| **3 · Host grant** | `granted`, `withheld`, `pending` | Whether this attempt was authorized. `pending` on a draft. |
+| **4 · Wasm compilation** | `compiled`, `none`, `unconfirmed` | `compiled` when a module identity was recorded. `none` when no module was needed. `unconfirmed` on a blocked attempt. |
+| **5 · Module validation** | `0 imports`, `unconfirmed` | `0 imports` when the prepared module was validated with an empty import table. `unconfirmed` whenever no module was prepared, including on drafts. |
+| **6 · Execution** | `started`, `idle`, `unknown`, `pending` | Whether the checks ran. `unknown` when no receipt exists. |
+| **7 · Receipt** | A [status](/docs/runtime/statuses), or `none` on a draft | The recorded outcome. |
+
+For a saved run, three more blocks follow.
+
+**Consistency check** is the result of verifying the record when it was loaded: `matched` when the digests and the replay agree with the record, `unresolved` when the outcome is unknown. It is the same check as [`noesis verify`](/docs/cli/verify).
+
+**Provenance · SHA-256** lists the digests that are present: Program, Evidence, Module, Attempt, and Receipt. Module is absent when no assessment started. Receipt is absent when none was written.
+
+**Receipt JSON** expands to the stored receipt: status, reason, whether execution started, per-check results, and the finish time.
+
+A blocked record shows that preparation failed. It cannot say whether compilation or validation was the step that failed.
+
+## Changes
+
+**Changes** is enabled for a saved run that has a parent. It opens automatically after you record a fork and when you open a fork from history.
+
+The **Fork comparison** table has a **Parent** and a **Fork** column:
+
+- Facts and beliefs whose values differ.
+- `revision`, `planner`, `proposal`, `grant`, and `status`, always, changed or not.
+- Checks whose results differ, as `pass`, `fail`, or `no result`.
+
+Changed rows are marked with an arrow. A line under the table counts the input changes, belief changes, and changed checks.
+
+For the patch example forked with only `passed` changed from 12 to 11, the changed rows are:
+
+| Decision | Parent | Fork |
+| --- | --- | --- |
+| passed | 12 | 11 |
+| complete | true | false |
+| status | passed | failed |
+| Every test passed | pass | fail |
+
+**Open parent** above the table loads the parent run. The comparison is the same data [`noesis compare`](/docs/cli/inspect#compare-two-attempts) prints.
+
+## Export JSON
+
+**Export JSON** on a saved run downloads `noesis-ATTEMPT_ID.json`: the complete decision with source, evidence, proposal, receipt, and digests. Check a downloaded file with [`noesis verify-file`](/docs/cli/verify#verify-an-exported-record).
+
+<Callout type="warn" title="Exports contain your evidence">
+
+The file holds the full program and every fact in plaintext. Keep exports private and out of version control. See [Secrets](/docs/reference/secrets).
+
+</Callout>
+
+## Unresolved records
+
+An attempt is reserved in the ledger before its checks run. If the process stops before the receipt is written, the attempt stays in history with the status `unknown`:
+
+- The banner reads **unknown**.
+- Trace shows Execution `unknown` and Consistency check `unresolved`.
+- **Fork evidence** is not offered, and the server refuses a fork of that attempt.
+
+The workbench does not retry and does not fill in a result later. Forking is refused because a fork is compared against its parent's outcome, and this parent has none. Follow [Recovery](/docs/runtime/recovery) before starting a separate attempt.
+
+Next: find and reopen saved runs in [History](/docs/workbench/history).

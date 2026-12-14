@@ -1,0 +1,7 @@
+{
+  "title": "Optional",
+  "description": "Opt-in surfaces outside the default path",
+  "root": true,
+  "icon": "LuFlaskConical",
+  "pages": ["model-proposals", "container"]
+}

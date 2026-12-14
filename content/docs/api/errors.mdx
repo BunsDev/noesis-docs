@@ -1,0 +1,131 @@
+---
+title: Errors
+description: Status codes and exact error bodies for the local API, and what to do when a response is lost.
+---
+
+Every error response is a JSON object with an `error` string. Errors that come from the decision engine also carry the diagnostic fields `message`, `phase`, and, when located, `line` and `column`.
+
+## Status codes
+
+| Status | Meaning |
+| --- | --- |
+| 200 | The request completed. For `POST /api/run` this includes decisions whose status is `failed`, `denied`, `skipped`, `blocked`, or `unknown`. |
+| 400 | The request or its input is invalid. |
+| 403 | The request did not come from the served page on the printed origin. |
+| 404 | Unknown route or method, or no attempt with that ID. |
+| 408 | The request body did not arrive within ten seconds. |
+| 500 | The server could not complete the request. |
+
+A check that fails is a result, not an error. Read `record.receipt.status` in a 200 response. Do not infer the outcome from the HTTP status.
+
+## 403 responses
+
+These are decided before the request body is read.
+
+| `error` | Cause | Fix |
+| --- | --- | --- |
+| `Use the printed loopback URL` | The `Host` header is not the printed host and port, an `Origin` header names a different origin, or `Sec-Fetch-Site` reports a cross-site context. | Use `http://127.0.0.1:PORT` exactly as printed. Do not use `localhost`. |
+| `Reload the local workbench` | `X-Noesis` is missing or does not match the current session value. | Read the value again from the index page. It changes on every restart. |
+| `Expected same-origin request` | A `POST` to `/api/preview` or `/api/run` has no `Origin` header. | Send `Origin` with the printed origin. |
+
+Because the session check comes first, a request without a valid `X-Noesis` header receives 403 even for a path that does not exist.
+
+## 400 responses
+
+### Transport
+
+| `error` | Cause |
+| --- | --- |
+| `Expected JSON` | `Content-Type` is not exactly `application/json`. |
+| `Request exceeds 96 KiB` | The body is larger than 98,304 bytes or could not be read. |
+| `Invalid request body` | The body is not valid JSON, or is valid JSON that is not an object. |
+
+### Diagnostics
+
+Anything the engine rejects is returned with its diagnostic. The `error` field repeats `message`.
+
+```json
+{
+  "message": "1:1  Expected familiar, found FAKE",
+  "line": 1,
+  "column": 1,
+  "phase": "source",
+  "error": "1:1  Expected familiar, found FAKE"
+}
+```
+
+| `error` | Phase | Endpoint |
+| --- | --- | --- |
+| A source message such as `12:11  Expected wasm, found host` | `source` | preview, run |
+| `Expected up to 32 KiB of Noesis source` | `source` | preview, run. Also returned when `source` is missing or not a string. |
+| `Missing input NAME`, `Expected int for NAME`, `Expected bool for NAME`, `Expected a facts object` | `binding` | preview, run |
+| `Expected only revision and facts`, `Invalid revision`, `Unexpected input field` | `validation` | preview, run |
+| `Provide an attempt ID and grant decision` | `validation` | run. `id` is not a string or `granted` is not a boolean. |
+| `Invalid attempt ID` | `validation` | run, and `GET /api/runs/ID` |
+| `Attempt ID already belongs to a different request` | `validation` | run |
+| `Fork must preserve an existing program` | `validation` | run. The `parent` does not exist or has different source. |
+| `Resolve the missing receipt before forking this attempt` | `validation` | run. The `parent` has status `unknown`. |
+
+The complete list of source and report messages is in [Diagnostics](/docs/language/diagnostics). A diagnostic response never creates an attempt.
+
+## 404 responses
+
+```json
+{ "error": "Unknown request" }
+```
+
+Returned for a path or method the server does not serve, and for `GET /api/runs/ID` when no attempt has that ID.
+
+## 408 responses
+
+```json
+{ "error": "Request timed out" }
+```
+
+The body of a `POST` must be fully received within ten seconds.
+
+## 500 responses
+
+```json
+{ "error": "Could not complete this request. Consult history before retrying." }
+```
+
+Returned when the ledger cannot be read or written, or when the server fails internally. The body is deliberately generic and carries no storage detail.
+
+Take the message literally. A write may have been reserved before the failure. Look the attempt up by its ID before sending anything new.
+
+## When a response is lost
+
+`POST /api/run` reserves the attempt in the ledger before it executes the checks, and stores the receipt afterwards. If the connection drops, the client times out, or the server returns 500, you do not know which of those steps completed. A lost response does not prove that the reservation failed.
+
+<Steps>
+<Step>
+
+### Read the attempt by ID
+
+```sh
+curl -s -H "X-Noesis: $TOKEN" "$ORIGIN/api/runs/api-base"
+```
+
+A 200 response means the attempt exists, and the body is the recorded decision. A 404 means nothing was reserved under that ID.
+
+</Step>
+<Step>
+
+### Or repeat the identical request
+
+Sending the same `id` with exactly the same `source`, `evidence`, `parent`, and `granted` returns the stored decision. It does not dispatch the checks a second time.
+
+</Step>
+<Step>
+
+### Do not change the request under the same ID
+
+A different `granted` value or different evidence under the same `id` returns `Attempt ID already belongs to a different request`. Choose a new ID only after you have reviewed the original attempt.
+
+</Step>
+</Steps>
+
+If the attempt exists but its status is `unknown`, it was reserved and has no dependable receipt. It stays unresolved. There is no automatic retry, and an unresolved attempt cannot be forked. See [Recovery](/docs/runtime/recovery).
+
+The workbench follows the same rule: when a run request fails in transit, it asks you to check history for the attempt instead of sending it again under a new ID.

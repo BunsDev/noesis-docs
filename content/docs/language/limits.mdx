@@ -1,0 +1,75 @@
+---
+title: Limits
+description: Every size cap and validation rule the Noesis parser and binder enforce.
+---
+
+Programs and reports are bounded before anything is evaluated. Each limit below is enforced by the Rust frontend in `crates/core/src/language.rs`, and exceeding one produces a [diagnostic](/docs/language/diagnostics) instead of a partial result.
+
+## Source
+
+| Limit | Value | Counted as |
+| --- | --- | --- |
+| Source size | 32,768 bytes (32 KiB) | UTF-8 bytes of the submitted text, before CRLF normalization |
+| Tokens per program | 2,048 | Lexed tokens. Whitespace and comments are not counted |
+| Tokens per predicate | 128 | Tokens in one belief, guard, or check expression |
+| Expression nesting | 32 | Parser depth. Each parenthesis, `not`, and right-hand operand adds one level |
+
+## Declarations
+
+| Declaration | Minimum | Maximum | Uniqueness |
+| --- | --- | --- | --- |
+| `input` | 1 | 32 | Names are unique across inputs and beliefs |
+| `belief` | 0 | 32 | Names are unique across inputs and beliefs |
+| `check` | 1 | 32 | Labels are unique |
+| `show` fields in the view | 1 | 12 | No repeated name and no repeated label |
+| `intent`, guard, `sandbox`, `view` | 1 | 1 | Fixed position in the program |
+
+## Names and labels
+
+| Item | Rule |
+| --- | --- |
+| Name | Starts with an ASCII letter, then ASCII letters, digits, or underscores |
+| Name length | At most 48 characters |
+| Reserved words | `familiar` `intent` `input` `int` `bool` `true` `false` `belief` `propose` `assess` `when` `sandbox` `wasm` `check` `view` `show` `not` `and` `or` `constructor` `prototype` |
+| Label syntax | A JSON double-quoted string on one line |
+| Label content | Visible text after trimming. No control, formatting, line separator, or paragraph separator characters |
+| Label length | At most 120 UTF-16 code units |
+
+Label length counts UTF-16 code units, so a character outside the Basic Multilingual Plane counts as two. Sixty such characters fit in a label and sixty-one do not.
+
+## Values
+
+| Item | Rule |
+| --- | --- |
+| Integer literal in source | Decimal digits, 0 through 2,147,483,647 |
+| Integer fact in a report | JSON number with no fractional part, 0 through 2,147,483,647 |
+| Boolean | `true` or `false`, in source and in JSON |
+| Types | `int` and `bool` only |
+
+## Reports and identifiers
+
+| Item | Rule |
+| --- | --- |
+| Report keys | Exactly `revision` and `facts` |
+| Fact keys | Exactly the declared inputs |
+| Revision | 1 to 80 characters. Starts with an ASCII letter or digit, then letters, digits, `.`, `_`, `/`, `-` |
+| Attempt ID | 1 to 64 characters. Starts with an ASCII letter or digit, then letters, digits, `_`, `-` |
+
+Attempt IDs are not part of the language, but they share the same validator and appear wherever you run or look up a decision. See [Ledger](/docs/runtime/ledger).
+
+## Surface limits
+
+Two limits belong to the surfaces around the language and are listed here for completeness.
+
+| Surface | Limit |
+| --- | --- |
+| Local API request body | 98,304 bytes (96 KiB), read within ten seconds |
+| History listing | 1 to 100 rows per call. The CLI and API return the newest 50 |
+
+A source file that fits the API body limit can still exceed the 32 KiB source limit. The API then answers with the source diagnostic. See [Errors](/docs/api/errors).
+
+## Why the limits exist
+
+The caps make every program finite before execution. With at most 32 checks of at most 128 tokens each, the generated module is small and straight-line. The sandbox additionally gives each prepared instance a fixed budget of 100,000 fuel. See [Sandbox](/docs/runtime/sandbox).
+
+Next: [Diagnostics](/docs/language/diagnostics).

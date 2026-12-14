@@ -1,0 +1,76 @@
+---
+title: Model proposals
+description: Let a local Ollama model propose assess or abstain from the CLI, and what it can and cannot change.
+---
+
+By default the rule planner makes the proposal: `assess` when the program's condition is true, `abstain` when it is false. With `--model NAME`, the CLI asks a local [Ollama](https://docs.ollama.com/api/generate) service to propose instead.
+
+<Callout type="warn" title="This sends data out of the process">
+
+`--model` posts the program's intent, the bound facts, and the condition's result to the local Ollama service, whether or not you also grant the assessment. Confirm that the service and the model keep data on your machine before you use private input. Start with synthetic reports.
+
+</Callout>
+
+## Use it
+
+You need a separately installed, trusted Ollama service with the model already available. Replace `YOUR_LOCAL_MODEL` with its name.
+
+```sh
+target/release/noesis run examples/research.noe --input examples/research.json --model YOUR_LOCAL_MODEL --allow-assess
+```
+
+The flag works with `noesis run` and `noesis fork`. It cannot be combined with `--id`: a model run always receives a fresh attempt ID, because a model's answer is not guaranteed to repeat.
+
+## What a model can do
+
+| The model can | The model cannot |
+| --- | --- |
+| Propose `assess` | Override a false program condition |
+| Propose `abstain`, which ends the run as `skipped` | Grant permission |
+| | Change or add a fact |
+| | Supply instructions, code, or another action |
+
+A model's `assess` still needs the host's grant. Without `--allow-assess` the run is recorded as `denied`.
+
+## The request
+
+The adapter is fixed. You choose the model name and nothing else.
+
+| Property | Value |
+| --- | --- |
+| Endpoint | `http://127.0.0.1:11434/api/generate`, not configurable |
+| Body | The model name, a fixed system instruction, and a prompt holding `intent`, `facts`, and `eligible` |
+| Response format | A JSON schema allowing exactly one `action`, either `assess` or `abstain` |
+| Sampling | Temperature `0`, at most 64 predicted tokens, no streaming |
+| Timeout | 30 seconds |
+| Response limit | 64 KiB |
+| Proxy and redirects | None. Redirects are refused. |
+| Model name | 1 to 96 characters from ASCII letters, digits, and `_ . : / -` |
+
+Program source is not sent. Tool definitions are not sent.
+
+## When it fails
+
+The model request happens before an attempt is reserved, so a failed request records nothing.
+
+| Situation | Message | Result |
+| --- | --- | --- |
+| Service unreachable, non-success status, or timeout | `Local inference failed. Check the model and local service.` | Exit `64`, no attempt |
+| Response over the limit | `Model response exceeds 64 KiB` | Exit `64`, no attempt |
+| Anything but a completed reply with exactly one valid `action` | `Invalid model response. No assessment requested.` | Exit `64`, no attempt |
+| Invalid model name | `Invalid model name` | Exit `64`, no attempt |
+| `--model` together with `--id` | `Model runs receive fresh IDs. Omit --id.` | Exit `64`, no attempt |
+
+A model that is still loading can exceed the 30-second budget. Warm it up, then run again. Omit `--model` to return to deterministic rule proposals.
+
+## What is recorded
+
+The record stores who proposed and what they proposed, as `by: "ollama:NAME"` and `action`. The prompt and the raw reply are not stored. The proposal is bound to the exact source and evidence hashes, so it cannot be replayed against a different program or report.
+
+`verify` checks a model-proposed record without calling the model. The proposal is part of the record's request key, and the rest of the decision is replayed from the program and facts.
+
+## In the workbench
+
+The browser never sends a model proposal. A record made with `--model` shows its planner in **Trace**, and forking it from the workbench returns to rule proposals. See [History](/docs/workbench/history).
+
+Related: [Run and fork](/docs/cli/run), [Statuses](/docs/runtime/statuses).
