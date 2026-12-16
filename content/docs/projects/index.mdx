@@ -1,0 +1,46 @@
+---
+title: Analysis and projects
+description: Find reports that change a decision, keep them as tests, and review what an edited rule accepts.
+---
+
+import { HubCards } from '@/components/hub-cards';
+
+A program can be valid and still be wrong. Changing `passed == total` to `passed >= total` looks harmless, and now a report with two passes out of one test is accepted. This section covers the tools that find that report, keep it, and catch the mistake if it returns.
+
+Everything here is **hypothetical**. These tools evaluate rules. They never grant an assessment, run a model, open a ledger, or create a receipt.
+
+## Pick a tool
+
+| Question | Tool | Needs a solver |
+| --- | --- | --- |
+| Do my expected cases still hold? | [Project tests](/docs/projects/first-project) | No |
+| Does this edit accept different reports? | [Analysis](/docs/projects/analysis) | Yes |
+| Does every accepted report have a property I care about? | [Invariants](/docs/projects/policies) | Yes |
+| Which cases am I missing? Why does this report fail? | [Discovery](/docs/projects/discover) | Yes |
+| Did this version lose a protection the last one had? | [Version history](/docs/projects/history) | Yes |
+
+Formal questions use a local copy of [Z3](/docs/projects/solver). Without it those commands report `unresolved` and exit 3. They never report success.
+
+## How the pieces fit
+
+```text
+ program + policy + expected cases  =  one project file
+        │
+        ├─ test       run every case                      no solver
+        ├─ review     tests + compare with the baseline   solver
+        ├─ generate   suggest missing cases               solver
+        ├─ explain    nearest passing report              solver
+        └─ history    compare with an earlier file        solver
+```
+
+A [project](/docs/projects/format) is one portable `.noesis.json` file. The [CLI](/docs/cli/projects), the [SDK](/docs/sdk/projects), the [workbench, and the desktop editor](/docs/projects/workspace) all read the same file and give the same answers.
+
+<Callout type="info" title="A proof is about the rule">
+
+A proved property holds for every report the rule can accept. It does not show that a particular report is true. See [Scope and trust](/docs/guide/scope-and-trust).
+
+</Callout>
+
+## Pages in this section
+
+<HubCards href="/docs/projects" />

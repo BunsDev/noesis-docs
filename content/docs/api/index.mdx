@@ -31,7 +31,7 @@ Every request is checked in this order.
 | `X-Noesis` equals the current session value | Everything except the three assets | 403 |
 | `Origin` is present | `POST` | 403 |
 | `Content-Type` is exactly `application/json` | `POST` | 400 |
-| Body is at most 98,304 bytes and arrives within ten seconds | `POST` | 400 or 408 |
+| Body is within the route's [size limit](/docs/api/projects#body-limits) and arrives within ten seconds | `POST` | 400 or 408 |
 | Body is a JSON object | `POST` | 400 |
 
 Use `127.0.0.1` with the port, exactly as printed. `localhost` sends a different `Host` header and is refused. A `Content-Type` with a `charset` parameter is also refused.
@@ -72,6 +72,7 @@ The session header ties requests to the page that the server just served. It doe
 | `GET` | `/api/runs/ID` | Yes | One decision with its comparison and validation. |
 | `POST` | `/api/preview` | Yes | Plan a draft without writing. |
 | `POST` | `/api/run` | Yes | Record one attempt. |
+| Mixed | [Project routes](/docs/api/projects) | Yes | Analyze rules, and test, review, and compare projects. Nothing is recorded. |
 
 Paths are matched exactly. Once the session header is accepted, a query string, an unlisted path, or any other method is answered as an unknown request. The server accepts no file paths, compiled modules, model endpoints, or tool requests.
 

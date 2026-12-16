@@ -9,21 +9,29 @@ The editor is a single-user local tool. Its window is given one way to ask for w
 
 | Capability | Granted | Detail |
 | --- | --- | --- |
-| Call the host | One command | `noesis` with one of ten [operations](/docs/editor/architecture#host-operations). An unknown operation is refused. |
+| Call the host | One command | `noesis` with one of 25 [operations](/docs/editor/architecture#host-operations). An unknown operation is refused. |
 | Window permissions | One | `core:window:allow-start-dragging`, so the title bar the interface draws can move the window |
 | Plugins | None | No filesystem, dialog, shell, opener, or clipboard plugin is installed |
 | Network | None | The content security policy limits connections to the window's own IPC |
 | Scripts, styles, fonts, images | The bundle only | No inline scripts or styles, no evaluation, no frames, no form posts |
 | Read files | Only ones you pick | **Import a file** and **Verify a record file** use the WebView's own file chooser |
-| Write files | One folder | `export` writes into the downloads folder |
+| Write files | Two folders | `export` writes into the downloads folder. `projectSave` writes `.noesis.json` files into the projects folder. |
+| Read project files | One folder | Plain file names ending in `.noesis.json` in the projects folder. Links are refused. |
+| Start a program | One | Formal analysis starts the [`z3`](/docs/projects/solver) on the host's `PATH` |
 
 ## Exports
 
-`export` is the only operation that writes a file outside the ledger.
+`export` writes one text file.
 
 - The name must be a plain file name of at most 80 characters, made of letters, digits, `.`, `_`, and `-`, not starting with a dot, and ending in `.json`, `.noe`, `.md`, or `.txt`. A path separator is not allowed, so the name cannot point at another folder.
 - An existing file is never replaced. A taken name gets a `-1` to `-99` suffix.
-- Contents must be text of at most 8 MiB. A file that cannot be written whole is removed.
+- Contents must be text of at most 8 MiB, or 128 MiB for JSON. A file that cannot be written whole is removed.
+
+## Project files
+
+- **Saving never overwrites someone else's edit.** The editor sends the revision it opened. If the file on disk has changed, the save is refused.
+- **A file is replaced whole.** It is written beside the original first, so an interruption cannot leave half a project.
+- **Access is kept.** A saved file keeps the permissions it had.
 
 ## Untrusted input
 
@@ -40,7 +48,9 @@ Checks run as WebAssembly with no imports and a fuel limit, exactly as they do u
 | Decisions | `ledger.sqlite` in the application data directory. On macOS: `~/Library/Application Support/dev.opencoven.noesis.editor/` | Plaintext and append-only. The same format as the CLI and the workbench. |
 | Files you edit | The window's local storage | Not on disk until exported. Up to 40 files. |
 | Settings | The window's local storage | Type size, sidebar width, sidebar open or collapsed |
-| Exports | Your downloads folder | The notice after exporting shows the full path |
+| Projects | `~/Noesis Projects` | Plaintext `.noesis.json` files. Set `NOESIS_PROJECTS` to use another folder. |
+| Unsaved project edits | The window's local storage | Listed in the project library until you discard them |
+| Exports | Your downloads folder, or `NOESIS_EXPORTS` | The notice after exporting shows the full path |
 
 To use another ledger, set `NOESIS_DB` before starting. This shares the history of a CLI ledger:
 

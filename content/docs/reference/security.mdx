@@ -20,6 +20,8 @@ Noesis is a single-user development tool. Its boundary is narrow by design: it e
 | --- | --- |
 | Program text | Parsed by a bounded grammar with fixed size, token, and nesting limits. It is never evaluated as JavaScript or loaded as code. |
 | Report JSON | Must contain exactly `revision` and `facts`, with facts that match the declared inputs by name and type |
+| Policy and project JSON | Closed schemas with fixed limits. Unknown fields and repeated keys are refused. A project cannot contain a grant. |
+| Solver answers | Every example is replayed by the Noesis evaluator before it is shown. A failed replay makes the result `unresolved`. |
 | Model output | Accepted only as a completed response whose JSON has exactly one key, `action`, with the value `assess` or `abstain` |
 
 None of these can carry authority. A grant is a boolean supplied by the host for one attempt. A name in the source, a field in the report, or a model response cannot grant an assessment, add an effect, or supply executable bytes. The only effect in the language is `assess`.
@@ -40,7 +42,7 @@ Granted checks run as generated WebAssembly with no imports, no memory, no start
 | Session | Every `/api` request must send the current session value in `X-Noesis` | 403 `Reload the local workbench` |
 | Writes | `POST` requests must carry an `Origin` header | 403 `Expected same-origin request` |
 | Content type | `POST` bodies must be `application/json` | 400 `Expected JSON` |
-| Size | Bodies are capped at 96 KiB | 400 `Request exceeds 96 KiB` |
+| Size | Bodies are capped at 96 KiB for previews and runs, and [higher for project routes](/docs/api/projects#body-limits) | 400 `Request exceeds 96 KiB` |
 | Time | The body must arrive within ten seconds | 408 `Request timed out` |
 
 The session value is 48 hexadecimal characters generated at startup and embedded in the page's `noesis-session` meta tag. It changes on every restart.
@@ -54,7 +56,7 @@ cache-control: no-store
 referrer-policy: no-referrer
 ```
 
-The server exposes three static files and five API routes. It accepts no file paths, compiled modules, model endpoints, or tool requests. The run endpoint forwards only `id`, `source`, `evidence`, `parent`, and `granted` to the runtime, so a browser cannot supply a model proposal. See [Local API](/docs/api).
+The server exposes three static files, the decision routes, and the [project routes](/docs/api/projects). It accepts no file paths, compiled modules, model endpoints, or tool requests. The run endpoint forwards only `id`, `source`, `evidence`, `parent`, and `granted` to the runtime, so a browser cannot supply a model proposal. See [Local API](/docs/api).
 
 <Callout type="error" title="Never expose the workbench">
 
@@ -71,6 +73,10 @@ Model proposals are off unless you pass `--model NAME` to the CLI. When you do, 
 - Only the model's identity and its proposed action are recorded.
 
 What the local service does with the data is under its operator's control. Use synthetic facts until you have confirmed the service and model keep data local. See [Model proposals](/docs/optional/model-proposals).
+
+## What the solver receives
+
+Formal analysis starts the `z3` on your `PATH` as a local child process, sends it generated arithmetic through a pipe, and stops it after five seconds. The solver is trusted to answer correctly, and its `PATH` entry is trusted to be the real program. It receives no ledger and no grant. See [Solver](/docs/projects/solver).
 
 ## Storage
 

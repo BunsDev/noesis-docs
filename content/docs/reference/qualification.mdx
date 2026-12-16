@@ -3,7 +3,7 @@ title: Qualification
 description: The checks that ship with Noesis, what each one covers, how CI runs them, and what the recorded local evidence does and does not show.
 ---
 
-Noesis 0.2 is qualified against the 39 behaviors tested by the original 0.1.0 suite, plus tests for the parts that are new. This page lists the commands, what they exercise, and the evidence recorded when the rewrite was accepted. For the current state of any branch, run the checks on that exact revision.
+Noesis is qualified against the 39 behaviors tested by the original 0.1.0 suite, plus tests for everything added since. This page lists the commands, what they exercise, and the evidence recorded for version 0.4. For the current state of any branch, run the checks on that exact revision.
 
 ## Commands
 
@@ -17,19 +17,26 @@ Run everything from the checkout root after `npm ci`.
 | `npm run build` | Release assets, release binary, release addon, and the compiled SDK | Rust, Node |
 | `npm run e2e` | Playwright browser tests against the release binary | A release build, Chromium |
 | `npm run verify` | `test`, `lint`, `build`, then `e2e` | All of the above |
+| `npm run test:solver` | The Rust tests that ask the solver a question | Rust, [Z3](/docs/projects/solver) |
+| `npm run editor:test` | The desktop editor's host tests | Rust |
+| `npm run editor:check` | The editor's interface, driven against the real engine | Rust, Chromium, Z3 |
 | `npm run test:hooks` | Pre-commit hook tests in disposable repositories | Gitleaks |
 | `npm run secrets:check` | The staged-index secret scan | Gitleaks |
 | `npm run reference` | Checks the 0.1.0 archive and runs its original 39 tests | The external archive |
 | `npm run differential` | Generated programs and cross-version ledger checks against 0.1.0 | The external archive, a build |
 | `npm run benchmark` | Comparative timings against 0.1.0 | The external archive, a release build |
 
-Before a change is ready, `npm run verify` is the one command to run.
+Before a change is ready, run `npm run verify`. For a change to analysis, projects, or the editor, also run the solver and editor commands.
+
+### With and without Z3
+
+Z3 is optional, so tests that need it are skipped when it is missing, and the Rust ones are reported as ignored. A skipped test proves nothing. Set `NOESIS_REQUIRE_Z3=1` to make a missing solver a failure instead.
 
 ## What each suite covers
 
 ### Rust tests
 
-`cargo test --workspace` runs 12 test functions in the core and CLI crates.
+`cargo test --workspace` runs the core and CLI crates. `npm run test:solver` adds the cases that need Z3.
 
 | Module | Coverage |
 | --- | --- |
@@ -37,6 +44,10 @@ Before a change is ready, `npm run verify` is the one command to run.
 | `compiler` | Worker and host evaluator agreement for every comparison operator across integer boundaries, a property test over generated operands, and the nesting, label, source-size, and token limits |
 | `ledger` | Canonical JSON against captured `JSON.stringify` vectors, and refusal of a future schema version without writing |
 | `runtime` | Verification of every archived 0.1 record. No worker for denied or skipped decisions. Blocked preparation. Rejected worker results becoming `unknown`. Two connections racing on one ID. A receipt write that fails. |
+| `analysis` | Comparison, invariants, and reachability against an exhaustive check of small inputs, and a missing, slow, or malformed solver staying `unresolved` |
+| `generate` | Generated cases and explanations, each replayed |
+| `project` | Closed formats, hashes, capture, acceptance, limits, and repeated keys |
+| `history_replay`, `historical_domain` | Earlier cases, invariants, and reportable inputs against a later version |
 | `model` | The exact request sent to the local service, and rejection of malformed, oversized, or over-reaching responses |
 
 ### Node integration tests
@@ -47,14 +58,18 @@ Before a change is ready, `npm run verify` is the one command to run.
 | --- | --- |
 | `sdk.test.ts` | Golden plans, each compiler rejection case, size and declaration limits, closed reports and numeric normalization, real modules and operator precedence, fork isolation, grant gates, idempotency, tampering, append-only triggers, model authority, and the continuity example |
 | `surfaces.test.ts` | The loopback HTTP contract including the origin, session, content-type, and size boundaries, and the native CLI with its exit codes and ledger selection |
+| `analysis.test.ts`, `projects.test.ts`, `historical.test.ts` | The same analysis, project, and history results through the SDK, CLI, and HTTP, with no ledger created |
 | `contracts.test.ts` | Live responses from a running server type-checked against the published TypeScript contracts |
 
 ### Browser tests
 
-`npm run e2e` runs three Playwright tests in Chromium with one worker. The full workbench scenario runs at two viewport widths, 1440 and 390 pixels, so four scenarios execute.
+`npm run e2e` runs Playwright in Chromium with one worker. The main workbench scenario runs at two viewport widths, 1440 and 390 pixels.
 
 - The complete workflow: draft, source and evidence errors, file open and save, a granted run, the trace, JSON export that verifies, a fork with a changed report, the comparison table, reload, a recorded denial, history search, and a recorded abstention. It also asserts no horizontal overflow and no page errors.
 - A lost HTTP response: the run completes on the server, the response is dropped, and the workbench recovers from history without dispatching twice.
+- Analysis: pinning a baseline, comparing, replaying an example, and policy errors, at two widths.
+- Projects: editing, saving, conflicts between tabs, recovery, capture, acceptance, and a file that changed elsewhere.
+- Version history: choosing a snapshot, lost protections, restoring, and acknowledgement.
 - Unresolved history: a pending attempt stays `unknown` and cannot be forked, and a fork of a historical model decision goes back to a rule proposal.
 
 Install the matching browser once:
@@ -64,6 +79,10 @@ npx playwright install chromium
 ```
 
 On Linux add `--with-deps`. Screenshots are written under `test-results`.
+
+### Editor tests
+
+`npm run editor:test` covers the host: operations, export names, project files, and permissions. `npm run editor:check` drives the interface in Chromium with the real engine behind it. Neither opens the desktop window, which is checked by hand.
 
 ### Hook tests
 
@@ -81,30 +100,32 @@ cf43686502c9fa50ac0c10b82d7348709c787c7a50644661ef6b039881116c9d
 
 ## Continuous integration
 
-The workflow in `.github/workflows/ci.yml` runs on every push and pull request, on `ubuntu-latest` and `macos-latest`, with read-only repository permissions.
+The workflow in `.github/workflows/ci.yml` runs on every push and pull request with read-only repository permissions. It has three jobs.
 
-1. Check out the repository without persisting credentials and set up Node 24.
-2. On Linux only: download Gitleaks 8.30.1, verify its checksum, then run `npm run secrets:check` and `npm run test:hooks`.
-3. Install stable Rust with rustfmt and Clippy.
-4. `npm ci`
-5. `npx playwright install --with-deps chromium`
-6. `npm run verify`
-7. `npm run demo -- --db :memory:`
+| Job | Solver | Runs |
+| --- | --- | --- |
+| `test` on macOS | Z3 5.5.0, downloaded at a pinned version and checked against a pinned SHA-256. A missing solver is a failure. | `npm run verify`, `npm run test:solver`, and the demo |
+| `test` on Linux | None, and the job confirms that | The secret scan, the hook tests, `npm run verify`, and the demo |
+| `editor` on macOS | The same pinned Z3 | The editor's format, lint, host, and interface checks |
+
+The Linux job shows that everything else works without a solver. Its solver tests are skipped, and only the macOS jobs count as evidence for analysis.
 
 CI needs no private archive, model, or hosted service.
 
 ## Recorded local evidence
 
-The repository's qualification notes record one local acceptance run. Treat it as evidence about that run on that machine, not as a guarantee about yours.
+One local acceptance run of version 0.4. Treat it as evidence about that run on that machine, not as a guarantee about yours.
 
-- **Environment.** macOS on arm64, Node 24.22.0.
-- **Result.** `npm ci` and `npm run build` passed in a fresh directory. `npm run verify` passed 12 Rust tests, 27 Node tests, and four Chromium scenarios, with Biome, rustfmt, Clippy, and strict TypeScript clean.
-- **Reference.** The original suite passed 39 of 39 on the same Node version.
-- **Differential.** Eight archived records, a pending reservation, ordered history, full plans, unchanged IDs, and exact emitted module bytes matched. Each implementation verified the other's records across 120 generated assessments, and all 12 diagnostic strings matched.
+- **Environment.** macOS on arm64, Z3 5.5.0.
+- **Verify.** 47 Rust tests, 42 Node tests with none skipped, and 23 browser tests passed, with Biome, rustfmt, Clippy, and strict TypeScript clean.
+- **Solver.** All 44 tests passed, with none ignored. They include the 19 that a plain `cargo test` ignores.
+- **Editor.** 11 host tests and 123 interface checks passed. The desktop window was also used by hand: opening, testing, comparing, restoring, saving, and reopening projects.
+- **Reference.** The original suite passed 39 of 39.
+- **Differential.** Archived records, a pending reservation, ordered history, full plans, unchanged IDs, and exact emitted module bytes matched. Each implementation verified the other's records.
 
 ### Benchmark, one local measurement
 
-`npm run benchmark` reported these medians on that machine, in milliseconds per operation over 21 alternating batches using the patch example. The notes state that the machine was shared and under fluctuating load.
+These numbers were measured on 0.2 and were not repeated for 0.4. `npm run benchmark` reported these medians, in milliseconds per operation over 21 alternating batches using the patch example. The machine was shared and under fluctuating load.
 
 | Operation | 0.1.0 wall | 0.2 wall | 0.1.0 CPU | 0.2 CPU |
 | --- | ---: | ---: | ---: | ---: |
@@ -116,17 +137,18 @@ The repository's qualification notes record one local acceptance run. Treat it a
 
 <Callout type="warn" title="Read these numbers narrowly">
 
-This is a single run on one machine. Elapsed times varied between runs, and the notes record an earlier history result of 1.93 against 1.94 ms. Verification and SDK compilation were slower in 0.2 in this measurement. Run the benchmark on your own hardware, with a release build, before drawing any conclusion.
+This is a single run on one machine. Elapsed times varied between runs, and an earlier history result was 1.93 against 1.94 ms. Verification and SDK compilation were slower in 0.2 in this measurement. Run the benchmark on your own hardware, with a release build, before drawing any conclusion.
 
 </Callout>
 
 ## Outside qualification
 
-The same notes state what was not covered:
+Not covered:
 
 - **Docker execution.** The Dockerfile is provided, and building or running the image was not part of the qualification. See [Container](/docs/optional/container).
 - **Human acceptance.** No human acceptance review was part of it.
+- **The solver itself.** Proofs rely on Z3 and on the translation to it. Examples are replayed, and proofs are not.
 
-Separately, 0.2 targets macOS and Linux, and CI runs only those two. Windows is not tested.
+Noesis targets macOS and Linux, and CI runs only those two. Windows is not tested.
 
 Next: [Glossary](/docs/reference/glossary).

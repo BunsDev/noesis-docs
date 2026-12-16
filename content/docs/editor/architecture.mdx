@@ -11,7 +11,7 @@ The editor adds no behaviour to Noesis. It is a window around the same core the 
 flowchart TB
   subgraph window["Window (system WebView)"]
     direction LR
-    ui["index.html · app.js · styles.css"]
+    ui["index.html · app.js · analysis.js · projects.js"]
     ws[("Workspace files<br/>local storage")]
     ui <--> ws
   end
@@ -24,7 +24,9 @@ flowchart TB
   end
   window -- "invoke('noesis', { op, input })<br/>returns JSON or a diagnostic" --> host
   host <--> db[("ledger.sqlite<br/>append-only")]
+  host -- "project files" --> pf[/"Projects folder"/]
   host -- "export only" --> dl[/"Downloads folder"/]
+  host -- "formal questions" --> z3["z3, optional"]
 ```
 
 | Layer | Source | Responsibility |
@@ -34,7 +36,7 @@ flowchart TB
 | Engine | `apps/editor/src-tauri/src/engine.rs` | Maps each operation to the core, shapes the result, and guards exports. It has no dependency on the window toolkit. |
 | Core | `crates/core` | Parsing, planning, compilation, execution, verification, and the ledger. See [Architecture](/docs/guide/architecture). |
 
-The interface is three static files with no dependencies and no build step. The editor is its own Cargo workspace, so building the rest of Noesis does not compile the desktop toolkit.
+The interface is a few static files with no dependencies and no build step. The workbench serves the same analysis and project files. The editor is its own Cargo workspace, so building the rest of Noesis does not compile the desktop toolkit.
 
 ## One decision
 
@@ -82,6 +84,13 @@ The interface makes one kind of call: the `noesis` command with an operation nam
 | `compare` | `a`, `b` | The differences between two records |
 | `verify` | `record` | Whether the record is consistent |
 | `export` | `name`, `contents` | The path of the file written |
+| `analyze` | `source`, optional `baseline`, `policy` | The [analysis](/docs/projects/analysis) |
+| `projectFiles` | none | The projects folder and the files in it |
+| `projectOpen` | `file` | The project and its revision |
+| `projectSave` | `file`, `project`, optional `revision` | The new revision. Without a revision it only creates. |
+| `projectExample`, `projectValidate`, `projectTest`, `projectReview`, `projectCapture`, `projectAccept` | As in the [local API](/docs/api/projects) | The same results |
+| `generate`, `explain` | As in the local API | The same results |
+| `historyExample`, `historicalReview`, `historicalCapture` | As in the local API | The same results |
 
 Three rules hold for every call:
 
@@ -128,7 +137,7 @@ Neither automated layer opens the native window.
 | --- | --- | --- |
 | One command with an operation name | The whole boundary is one list, and an unknown operation is refused in one place | No per-operation permission |
 | No bundler, no packages in the interface | Nothing to build or install, and the files are readable as they ship | One long script with hand-written rendering |
-| No plugins | The window cannot do what the product does not need | Exports go to one fixed folder |
+| No plugins | The window cannot do what the product does not need | Exports and projects each have one fixed folder |
 | Workspace in local storage | Needs no permission and is enough for trying the language | Files are not on disk until exported |
 | The preview asks the core every time | The interface cannot drift from the language | One host call per pause in typing |
 | A fork keeps the parent's program in state | Editing or deleting `fork.noe` cannot change what is sent | None |

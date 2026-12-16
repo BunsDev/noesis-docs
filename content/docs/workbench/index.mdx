@@ -5,7 +5,7 @@ description: The browser view for drafting a program, granting or withholding on
 
 import { HubCards } from '@/components/hub-cards';
 
-The workbench is a single local page served by [`noesis studio`](/docs/cli/studio). It edits a program and its evidence, previews the decision, records it when you choose, and shows the saved record with its trace. It writes to the same SQLite ledger as the CLI, so a decision made in one is visible in the other.
+The workbench is a single local page served by [`noesis studio`](/docs/cli/studio). It edits a program and its evidence, previews the decision, records it when you choose, and shows the saved record with its trace. It writes to the same SQLite ledger as the CLI, so a decision made in one is visible in the other. [Projects](/docs/projects/workspace) and [analysis](/docs/projects/analysis) open in the same page and record nothing.
 
 ## Open it
 
@@ -27,6 +27,7 @@ Open the printed address on the same machine and keep the terminal running. If t
 | --- | --- |
 | Header | The **Quick guide** button and a **Local** indicator. |
 | Sidebar, **New draft** | The three embedded examples: **Patch review**, **Research brief**, and **Reply continuity**. Choosing one starts a fresh draft. |
+| Sidebar, **Projects** | The [Projects view](/docs/projects/workspace), for testing and comparing rules. |
 | Sidebar, **Run history** | A search box and the 50 newest saved decisions, with a refresh button. |
 | Heading | Whether you are looking at a **New draft**, a **Fork**, or a **Saved run**, then the familiar, the revision, the view title, and the intent. |
 | Editor | The **Program** and **Evidence** tabs, file buttons, a status bar, and the **Assessment permission** panel. |

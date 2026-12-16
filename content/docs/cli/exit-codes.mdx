@@ -8,9 +8,9 @@ The CLI uses five exit codes. Results go to standard output. Errors go to standa
 | Exit | Meaning |
 | --- | --- |
 | 0 | The command completed, a verification succeeded, or an assessment passed. |
-| 1 | An assessment ran and at least one check failed. |
-| 2 | An assessment was denied, skipped, or blocked. |
-| 3 | An assessment outcome is unknown, or a verification could not be resolved. |
+| 1 | An assessment ran and at least one check failed, or a rule failed its tests or an invariant. |
+| 2 | An assessment was denied, skipped, or blocked, or a rule change still needs a decision. |
+| 3 | An assessment outcome is unknown, or a verification or analysis could not be resolved. |
 | 64 | Invalid input, an invalid record, or a service or operational failure. |
 
 ## Which commands use which codes
@@ -19,6 +19,9 @@ The CLI uses five exit codes. Results go to standard output. Errors go to standa
 | --- | --- | --- |
 | `run`, `fork` | 0, 1, 2, 3, 64 | The only commands that map the receipt [status](/docs/runtime/statuses) to the exit code. |
 | `verify`, `verify-file` | 0, 3, 64 | 0 when the record is consistent, including a consistent failed decision. 3 when the outcome is `unknown`. 64 when the record is inconsistent or missing. |
+| `analyze` | 0, 1, 2, 3, 64 | 1 for a violated invariant. 2 for contradictory assumptions or a program that can never pass. See [Analyze](/docs/cli/analyze#exit-codes). |
+| `test`, `review`, `review-history`, `generate`, `explain` | 0, 1, 2, 3, 64 | See [Projects](/docs/cli/projects#exit-codes). |
+| `capture`, `accept`, `capture-history`, `example-project` | 0, 64 | 0 when the project was printed. |
 | `check`, `history`, `show`, `compare`, `demo`, `studio`, `help` | 0, 64 | 0 on completion. `show` exits 0 for a failed or denied attempt. `demo` exits 0 although it records a failure and a denial. |
 
 ## Status to exit code
@@ -35,7 +38,7 @@ For `run` and `fork`:
 | `unknown` | 3 | An attempt exists. Its outcome is unresolved. |
 | No decision returned | 64 | Depends on where the command stopped. Check `history` by ID before retrying. |
 
-Exit 1 through 3 are outcomes, not crashes. Each one means an attempt is in the ledger and can be shown, compared, and verified.
+Exit 1 through 3 are outcomes, not crashes. For `run` and `fork`, each one means an attempt is in the ledger and can be shown, compared, and verified.
 
 ## What exits 64
 
@@ -46,6 +49,7 @@ Exit 1 through 3 are outcomes, not crashes. Each one means an attempt is in the 
 - A fork of an attempt whose outcome is `unknown`.
 - `--model` combined with `--id`, or a failed request to the local model service.
 - A record that fails verification, a ledger with an unsupported schema, or a storage error.
+- A project or policy file with an unknown field or a repeated key, a name that matches nothing, or a change hash that is out of date.
 - A studio port that is invalid or cannot be bound, or missing workbench assets.
 
 ## Branch on the result

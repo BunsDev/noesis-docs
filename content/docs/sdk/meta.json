@@ -3,5 +3,5 @@
   "description": "Embed decisions in Node",
   "root": true,
   "icon": "LuPackage",
-  "pages": ["functions", "ledger", "types"]
+  "pages": ["functions", "ledger", "projects", "types"]
 }

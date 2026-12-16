@@ -1,7 +1,9 @@
 ---
 title: Endpoints
-description: Request and response shapes for the five local API endpoints, with runnable curl examples.
+description: Request and response shapes for previews, runs, history, and examples, with runnable curl commands.
 ---
+
+The routes for analysis and project files are in [Project endpoints](/docs/api/projects).
 
 The examples assume a running studio and the two variables from [Local API](/docs/api#the-session-header). They use `jq` to build request bodies, because program source must be sent as a JSON string.
 
@@ -183,4 +185,4 @@ Sending the same `id` with identical parameters returns the stored `Detail` and 
 
 Preview and run are separate requests. A preview does not reserve an ID, and a grant applies only to the ID it was sent with.
 
-Next: [Errors](/docs/api/errors).
+Next: [Project endpoints](/docs/api/projects).

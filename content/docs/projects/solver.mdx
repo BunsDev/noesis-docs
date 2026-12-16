@@ -1,0 +1,58 @@
+---
+title: Solver
+description: Install Z3, know what works without it, and understand an unresolved result.
+---
+
+Formal questions are answered by [Z3](https://github.com/Z3Prover/z3), a solver that runs on your machine. Noesis starts the `z3` it finds on your `PATH` and talks to it through local pipes. Nothing is sent over the network.
+
+## Install it
+
+| System | Command |
+| --- | --- |
+| macOS with Homebrew | `brew install z3` |
+| Debian or Ubuntu | `sudo apt install z3` |
+
+```sh
+z3 -version
+```
+
+Noesis is tested with Z3 5.5.0. `npm run editor` and `npm start` use your shell's `PATH`. The [application built on macOS](/docs/editor#build-a-local-application) looks in the Homebrew and system folders.
+
+## What needs it
+
+| Works without Z3 | Needs Z3 |
+| --- | --- |
+| Programs, previews, grants, runs, history, and verification | `analyze` |
+| `test`, `example-project`, `capture`, `capture-history`, `accept` | `review`, `review-history`, `generate`, `explain` |
+
+`review` and `review-history` still run every case without a solver, but the result cannot be a pass.
+
+## Unresolved
+
+`unresolved` means there is no answer. Commands exit 3, and partial findings are discarded.
+
+| Cause | What to do |
+| --- | --- |
+| `Could not start local Z3. Install z3 on PATH and restart Noesis.` | Install it, then restart studio or the editor |
+| A query or the whole review ran out of time | Select one program with `--program`, or split a large policy |
+| The solver returned an answer that did not replay | Keep the project file and report it. Noesis never shows an example it could not reproduce. |
+
+<Callout type="warn" title="Treat it as a failure in automation">
+
+Exit 3 is not a pass. A pipeline that checks only for exit 1 would let an unchecked change through.
+
+</Callout>
+
+## Limits
+
+| Limit | Value |
+| --- | --- |
+| Memory for each solver | 256 MB |
+| Time for one query | 1.5 seconds |
+| Time for one session | 5 seconds, then the solver and anything it started are stopped |
+| Sessions at once in a process | 8 |
+| Scheduling in one project review | 15 seconds |
+
+A proof relies on the Noesis parser, its translation, and the solver. No separate proof certificate is produced.
+
+Next: [CLI project commands](/docs/cli/projects).

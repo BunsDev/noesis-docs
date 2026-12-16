@@ -1,0 +1,143 @@
+---
+title: Analysis and projects
+description: The SDK functions and types for analysis, project files, discovery, and version history.
+---
+
+These functions evaluate rules and project files. None of them takes a `Ledger`, grants an assessment, or writes a file. Functions that change a project return a new object, and your code decides where to save it.
+
+Each call is synchronous. A formal question can take a few seconds, so keep it off a thread that has to stay responsive. Without [Z3](/docs/projects/solver), the functions marked Yes return `unresolved`. They do not throw.
+
+| Function | Returns | Needs Z3 |
+| --- | --- | --- |
+| `analyze({ source, baseline?, policy? })` | `AnalysisResult` | Yes |
+| `projectExample()` | `Project` | No |
+| `projectValidate(project)` | `{ projectHash }` | No |
+| `projectTest({ project, program?, filter? })` | `ProjectReport` with `elapsedUs` | No |
+| `projectReview({ project, program? })` | `ReviewReport` | Yes |
+| `projectCapture({ project, program, changeHash, name, kind, evidence, expect, property? })` | `Project` | No |
+| `projectAccept({ project, program, changeHash })` | `Project` | No |
+| `generate({ source, policy?, covered? })` | `Generation` | Yes |
+| `explain({ source, evidence, policy? })` | `Explanation` | Yes |
+| `historyExample()` | `SnapshotPair` | No |
+| `historicalReview({ previous, project, acknowledgement? })` | `HistoricalReport` | Yes |
+| `historicalCapture({ previous, project, comparisonHash, program, name, evidence, expect })` | `Project` | No |
+
+Malformed input throws a [`Diagnostic`](/docs/sdk/types#diagnostic). So does a hash that no longer matches. A failed test or a violated invariant is a result, not an exception.
+
+## Break and repair a rule
+
+Run this from the checkout root as an ES module, for example `node lab.mjs`:
+
+```js
+import assert from "node:assert/strict"
+import { projectExample, projectCapture, projectReview, projectTest } from "noesis-local"
+
+const project = projectExample()
+const rule = project.programs[0]
+const good = rule.source
+rule.source = good.replace("passed == total", "passed >= total")
+rule.cases = rule.cases.filter((c) => c.name !== "Impossible count")
+
+const review = projectReview({ project, program: rule.name })
+assert.equal(review.status, "failed")
+const { changeHash, analysis } = review.programs[0]
+const witness = analysis.witnesses.find((w) => w.kind === "violation")
+
+const saved = projectCapture({
+  project,
+  program: rule.name,
+  changeHash,
+  name: "Reject excess passes",
+  kind: witness.kind,
+  property: witness.name,
+  evidence: witness.evidence,
+  expect: { outcome: "failed" },
+})
+assert.equal(projectTest({ project: saved }).failed, 1)
+
+saved.programs[0].source = good
+assert.equal(projectReview({ project: saved }).status, "passed")
+```
+
+## Compare two versions
+
+```js
+import assert from "node:assert/strict"
+import { historyExample, historicalReview } from "noesis-local"
+
+const pair = historyExample()
+const report = historicalReview(pair)
+assert.equal(report.currentStatus, "passed")
+assert.equal(report.status, "failed")
+for (const p of report.programs) console.log(p.name, p.change, p.status)
+```
+
+```text
+Patch review matched failed
+Reply continuity matched failed
+```
+
+## Types
+
+The contracts are exported with the others from `noesis-local`. These are the ones you will read most.
+
+### Analysis
+
+```ts
+export interface AnalysisResult {
+  status: "complete" | "contradictory" | "unresolved";
+  policy: Required<AnalysisPolicy>;
+  reason?: string;
+  comparison?: "equivalent" | "widened" | "narrowed" | "both";
+  reachable?: boolean;
+  redundant?: string[];
+  invariants: { name: string; status: "proved" | "violated" | "vacuous" }[];
+  witnesses: AnalysisWitness[];
+}
+```
+
+Check `status` first. The optional fields are present only when analysis is `complete`.
+
+### Project reports
+
+```ts
+export type SuiteStatus = "passed" | "failed" | "empty" | "review" | "unresolved";
+export interface ProjectReport<T = ProgramReport> {
+  version: 1;
+  projectHash: string;
+  status: SuiteStatus;
+  total: number;
+  failed: number;
+  programs: T[];
+}
+```
+
+`failed` counts failing cases. A review can have `failed: 0` and the status `failed`, because an invariant is violated. Branch on `status`.
+
+### Version history
+
+```ts
+export interface HistoricalAnalysis {
+  status: "complete" | "incompatible" | "contradictory" | "unresolved";
+  reason?: string;
+  domain?: AnalysisResult["comparison"];
+  comparison?: AnalysisResult["comparison"] | "disjoint";
+  /** Acceptance over every declared input, regardless of either policy. */
+  unrestricted?: AnalysisResult["comparison"];
+  historicalInvariants: AnalysisResult["invariants"];
+  predicates: {
+    group: "assumptions" | "invariants";
+    name: string;
+    old?: string;
+    new?: string;
+    change: "added" | "removed" | "weakened" | "strengthened" | "changed" | "equivalent";
+  }[];
+  witnesses: HistoricalWitness[];
+}
+```
+
+Each matched program in a `HistoricalReport` also has `sourceChanged`, `baselineChanged`, `acceptedChanged`, and a `replay` of the earlier cases. See [What is compared](/docs/projects/history#what-is-compared).
+
+The full set is in [`contracts.ts`](https://github.com/BunsDev/noesis/blob/main/packages/sdk/src/contracts.ts).
+
+Next: [Types](/docs/sdk/types).

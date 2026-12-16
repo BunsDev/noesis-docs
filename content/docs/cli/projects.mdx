@@ -1,0 +1,57 @@
+---
+title: Projects
+description: The commands that test, review, extend, and compare project files.
+---
+
+These commands read a [project file](/docs/projects/format) and never open a ledger. `PROJECT` defaults to `project.noesis.json` in the working directory. [First project](/docs/projects/first-project) uses most of them in order.
+
+## Command map
+
+| Command | Use it for | Needs Z3 |
+| --- | --- | --- |
+| `example-project` | Print the Decision lab example | No |
+| `test [PROJECT]` | Run the expected cases | No |
+| `review [PROJECT]` | Run the cases, compare with the baselines, and check the invariants | Yes |
+| `generate [PROJECT] --program NAME` | Suggest [missing cases](/docs/projects/discover#find-missing-cases) | Yes |
+| `explain [PROJECT] --program NAME --input REPORT.json` | Find the [nearest passing report](/docs/projects/discover#explain-a-failing-report) | Yes |
+| `capture [PROJECT] --program NAME --input CASE.json --change-hash HASH` | Print the project with a new case | No |
+| `accept [PROJECT] --program NAME --change-hash HASH` | Print the project with a reviewed change recorded | No |
+| `review-history EARLIER CURRENT [--acknowledge HASH]` | Compare [two versions](/docs/projects/history) | Yes |
+| `capture-history EARLIER CURRENT --program NAME --input CASE.json --comparison-hash HASH` | Print the current project with a lost case added | No |
+
+`capture`, `accept`, `capture-history`, `generate`, `explain`, and `example-project` print JSON. Redirect it to a new file. `test`, `review`, and `review-history` print text unless you add `--json`.
+
+## Select part of a project
+
+| Flag | Applies to | Meaning |
+| --- | --- | --- |
+| `--program NAME` | Every command that reads one project | Work on one program |
+| `--filter CASE` | `test` | Run cases with exactly this name |
+
+A name that matches nothing is an error with exit 64. The whole file is still validated.
+
+Run flags such as `--allow-assess`, `--model`, `--id`, and `--db` are refused. A project command cannot grant anything.
+
+## Exit codes
+
+| Exit | `test`, `review`, `review-history` | `generate`, `explain` |
+| --- | --- | --- |
+| 0 | `passed` | `complete`, `minimum` |
+| 1 | `failed` | |
+| 2 | `empty`, `review` | `contradictory`, `unreachable` |
+| 3 | `unresolved`, `incompatible` | `unresolved`, `alternative` |
+| 64 | Invalid file, name, hash, or flag | The same |
+
+The commands that print an updated project exit 0 or 64.
+
+## In a pipeline
+
+Commit the project file, then run one command:
+
+```sh
+target/release/noesis review project.noesis.json --json > review.json
+```
+
+Any exit other than 0 should stop the pipeline. Install Z3 on the runner. Without it the command exits 3. If you only want the cases, `noesis test` needs no solver, but it will not notice a widened rule that no case covers.
+
+Next: [Studio](/docs/cli/studio).

@@ -1,0 +1,57 @@
+---
+title: Projects view
+description: Work on a project in the workbench or the desktop editor, with tests and review running as you type.
+---
+
+The workbench and the [desktop editor](/docs/editor) share one Projects view. Open it with **Projects** in the sidebar. In a narrow browser window, open the sidebar with the menu button first.
+
+![Projects: the library with a name field, an example, and saved projects](/projects/library.png)
+
+**Create project** starts from the program in your current draft. **Open example** loads Decision lab, the project used in [First project](/docs/projects/first-project). **Compare examples** opens a project that passes its own tests although it lost two protections. See [Version history](/docs/projects/history).
+
+## The three columns
+
+![Projects: programs and cases on the left, the program in the middle, and a widened rule with its witness on the right](/projects/review.png)
+
+| Column | What it holds |
+| --- | --- |
+| Left | Project name and description, programs, the case list with a search box, and the run buttons |
+| Middle | The program source, its pinned baseline, and its assumptions and invariants |
+| Right | **Review**, **Tests**, **Discover**, and **History** |
+
+Tests and review run after each edit. The badge at the top shows the project's status. With a comparison open it shows the historical status instead.
+
+## Save a counterexample
+
+1. Open the example and choose **Patch review**.
+2. Change `passed == total` to `passed >= total`. The badge turns to `failed`.
+3. On the violation, choose **Save as regression**.
+4. Name the case, choose **Expect failed**, then **Save case**.
+
+The view never picks an expected outcome for you. The solver can show what the rule does. It cannot know what you meant.
+
+Use **Cancel case** to leave a case without changing it. While a case is open, the project name and description are locked, because a capture is tied to the exact project it was found in.
+
+## Where projects are saved
+
+| | Desktop editor | Workbench |
+| --- | --- | --- |
+| **Save project** writes to | `~/Noesis Projects`, or the folder in `NOESIS_PROJECTS` | The browser's storage for this address and port |
+| **Export JSON** writes to | Your downloads folder, or `NOESIS_EXPORTS` | A browser download |
+| Edited elsewhere since you opened it | The save is refused | The save is refused |
+
+If a save is refused, use **Save as** to keep your version under another name, or **Reload** to open the stored one.
+
+<Callout type="warn" title="Browser storage depends on the port">
+
+Starting studio on another port gives you an empty library. Use **Export JSON** to move a project or keep a copy.
+
+</Callout>
+
+## Recover unsaved work
+
+Unsaved edits, including a half-finished case, are copied to local recovery storage as you work. The library lists them under **Unsaved drafts**. **Recover** opens a copy and leaves the original in place until you choose **Discard**.
+
+Starting a save or a check withdraws any open confirmation, so you cannot change a project while it is being written.
+
+Next: [Analysis](/docs/projects/analysis).

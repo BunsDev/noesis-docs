@@ -1,0 +1,82 @@
+---
+title: Discovery
+description: Generate reports your cases do not cover, and find the smallest change that would let a failing report pass.
+---
+
+Both commands need [Z3](/docs/projects/solver), read a project, and print JSON. In the Projects view they are under **Discover**.
+
+## Find missing cases
+
+```sh
+target/release/noesis generate lab/project.noesis.json --program "Reply continuity"
+```
+
+The result has a `cases` array. Each entry has the `evidence`, the `outcome` the rule gives today, and the `goals` it covers:
+
+```json
+{
+  "evidence": {
+    "revision": "analysis-1",
+    "facts": {
+      "expectedSession": 1, "observedSession": 2,
+      "expectedRun": 1, "observedRun": 0,
+      "hasReply": true, "withdrawn": false
+    }
+  },
+  "outcome": "failed",
+  "goals": ["Only failing check · The run and the session match"]
+}
+```
+
+The generator looks for these, and skips what your cases already cover:
+
+1. A pass, an eligible failure, and a report the guard skips
+2. A report that fails each check alone
+3. Combinations of boolean inputs. With more than four, only adjacent pairs.
+4. Each integer at 0, 1, the maximum, and beside every number it is compared with
+
+An empty list means these targets are covered. It does not mean the rule is right.
+
+<Callout type="warn" title="The outcome is not your intent">
+
+`outcome` is what the rule does now, including when the rule is wrong. Decide what each case should expect before you save it.
+
+</Callout>
+
+## Explain a failing report
+
+Save a report as `lab/evidence.json`:
+
+```json
+{ "revision": "r1", "facts": { "total": 1, "passed": 2, "flaky": 0, "clean": true } }
+```
+
+```sh
+target/release/noesis explain lab/project.noesis.json --program "Patch review" --input lab/evidence.json
+```
+
+```json
+{
+  "failed": ["Every test passed"],
+  "requiredChanges": [],
+  "status": "minimum",
+  "changes": [{ "name": "passed", "from": 2, "to": 1 }],
+  "distance": 1
+}
+```
+
+This is shortened. The full result also has the passing `evidence`, and says for each check whether it is `independent`, meaning that some report fails that check and nothing else.
+
+The search first minimizes how many facts change, then how far the integers move. `requiredChanges` lists facts that must change for any pass to be possible. Here it is empty, because raising `total` instead would also work.
+
+| Status | Meaning | Exit |
+| --- | --- | --- |
+| `minimum` | Nothing smaller passes | 0 |
+| `alternative` | A passing report was found, but a smaller change may exist | 3 |
+| `unreachable` | No report can pass | 2 |
+| `contradictory` | No report satisfies the assumptions | 2 |
+| `unresolved` | The solver did not finish | 3 |
+
+A nearby passing report describes the rule. It is not a suggestion to change the facts.
+
+Next: [Version history](/docs/projects/history).

@@ -5,7 +5,7 @@ description: The command map for the native noesis binary, its global flags, and
 
 import { HubCards } from '@/components/hub-cards';
 
-The command is `noesis`. It is a native Rust binary that parses programs, records decisions in a local SQLite ledger, and serves the workbench. Every decision the workbench or the SDK can make is also available here.
+The command is `noesis`. It is a native Rust binary that parses programs, records decisions in a local SQLite ledger, tests and compares rules, and serves the workbench. Every decision the workbench or the SDK can make is also available here.
 
 ## Invoke the binary
 
@@ -24,9 +24,19 @@ The pages in this section write runnable commands as `target/release/noesis` and
 `noesis`, `noesis help`, `noesis --help`, and `noesis -h` all print the same text and exit 0:
 
 ```text
-Noesis 0.2 · local decision workbench
+Noesis 0.4 · local decision workbench
+  noesis review-history EARLIER CURRENT [--acknowledge HASH] [--json]
+  noesis capture-history EARLIER CURRENT --program NAME --input CASE.json --comparison-hash HASH
+  noesis example-project > project.noesis.json
+  noesis test [PROJECT] [--program NAME] [--filter CASE]
+  noesis review [PROJECT] [--program NAME]
+  noesis generate [PROJECT] --program NAME
+  noesis explain [PROJECT] --program NAME --input REPORT.json
+  noesis capture [PROJECT] --program NAME --input CASE.json --change-hash HASH
+  noesis accept [PROJECT] --program NAME --change-hash HASH
   noesis demo
   noesis check PROGRAM.noe
+  noesis analyze PROGRAM.noe [--baseline OLD.noe] [--policy POLICY.json]
   noesis run PROGRAM.noe --input REPORT.json [--allow-assess] [--model NAME] [--id KEY]
   noesis fork ID --input REPORT.json [--allow-assess] [--model NAME] [--id KEY]
   noesis history
@@ -55,6 +65,8 @@ There is no per-command help. An unknown command, or a known command with the wr
 | [`noesis compare ID ID`](/docs/cli/inspect#compare-two-attempts) | Report what changed between two attempts of the same program. | Read |
 | [`noesis verify ID`](/docs/cli/verify) | Check a saved decision for internal consistency. | Read |
 | [`noesis verify-file RECORD.json`](/docs/cli/verify#verify-an-exported-record) | Check an exported decision without a ledger. | Not opened |
+| [`noesis analyze PROGRAM.noe`](/docs/cli/analyze) | Compare two programs and check invariants. | Not opened |
+| [`noesis test`, `review`, and other project commands](/docs/cli/projects) | Test, review, extend, and compare project files. | Not opened |
 | [`noesis studio`](/docs/cli/studio) | Serve the workbench on loopback. | Read and written |
 | [`noesis demo`](/docs/cli/demo) | Record a pass, a failed fork, and a denial from the patch example. | Written |
 
@@ -64,11 +76,11 @@ Flags can appear before or after the command and its arguments.
 
 | Flag | Applies to | Meaning |
 | --- | --- | --- |
-| `--json` | `check`, `run`, `fork`, `history`, `show`, `demo` | Print pretty-printed JSON instead of the terminal view. `compare`, `verify`, and `verify-file` always print JSON. |
+| `--json` | `check`, `run`, `fork`, `history`, `show`, `demo`, `analyze`, `test`, `review`, `review-history` | Print pretty-printed JSON instead of the terminal view. `compare`, `verify`, and `verify-file` always print JSON. |
 | `--db FILE` | Every command that opens a ledger | Choose the SQLite ledger for this invocation. |
 | `--help`, `-h` | Any | Print the help text and exit 0. |
 
-Command-specific flags are `--input`, `--allow-assess`, `--id`, and `--model` on [`run` and `fork`](/docs/cli/run), and `--port` on [`studio`](/docs/cli/studio). An unrecognized flag is an error with exit 64.
+Command-specific flags are `--input`, `--allow-assess`, `--id`, and `--model` on [`run` and `fork`](/docs/cli/run), and `--port` on [`studio`](/docs/cli/studio). [`analyze`](/docs/cli/analyze) and the [project commands](/docs/cli/projects) have their own, and refuse the run flags. An unrecognized flag is an error with exit 64.
 
 Errors are written to standard error as one line starting with `Noesis · `. `--json` does not change the error format.
 

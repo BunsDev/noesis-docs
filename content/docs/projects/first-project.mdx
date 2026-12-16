@@ -1,0 +1,127 @@
+---
+title: First project
+description: Break a shipped rule, capture the counterexample as a test, fix the rule, and accept an intentional change.
+---
+
+You need a [built checkout](/docs/guide/install) and, for the review steps, [Z3](/docs/projects/solver). Run everything from the checkout root. The files go in a fresh `lab` directory.
+
+## Run the example
+
+```sh
+mkdir lab
+target/release/noesis example-project > lab/project.noesis.json
+target/release/noesis test lab/project.noesis.json
+```
+
+```text
+Patch review · passed · 0ca254acc93582f5dcd61e0082f473629bd4bf2427e69d96d68652ddc3d4abda
+  ✓ Clean build · passed
+  ✓ Impossible count · failed
+Reply continuity · passed · 049a52379d28845c6f2e7c87a1cf1df4978cb01fe4a23d57566957ab41e943ce
+  ✓ Active reply · passed
+  ✓ Withdrawn reply · failed
+passed · 4 cases · 0 failed
+```
+
+The word after each case is the outcome the rule gave. `Impossible count` has the outcome `failed`, and that is what the case expects, so the test passes. The long value is the program's change hash. The last line, omitted here, is the elapsed time.
+
+## Break the rule
+
+Copy the project, loosen one comparison, and remove the case that would catch it:
+
+```sh
+jq '.programs[0].source |= sub("passed == total"; "passed >= total")
+    | .programs[0].cases |= map(select(.name != "Impossible count"))' \
+  lab/project.noesis.json > lab/edited.noesis.json
+target/release/noesis test lab/edited.noesis.json
+target/release/noesis review lab/edited.noesis.json --program "Patch review"
+```
+
+`test` exits 0, because the remaining cases still pass. `review` exits 1:
+
+```text
+Patch review · failed · e93785de3436c52102a3acf97faadc82fc14cb965bd89c1023341511461f874b
+  ✓ Clean build · passed
+Acceptance analysis · complete · hypothetical grant
+Domain · declared input types and bounds
+Candidate can pass · true
+Acceptance compared with baseline · widened
+  violated · Impossible count must fail  (passed <= total)
+```
+
+It then prints a witness: a full report that the edited rule accepts and the pinned baseline rejects. Here it has `total` 1 and `passed` 2.
+
+## Keep the counterexample
+
+Write down what you expect for that report. Save this as `lab/case.json`:
+
+```json
+{
+  "name": "Reject excess passes",
+  "kind": "violation",
+  "property": "Impossible count must fail",
+  "evidence": {
+    "revision": "repro-1",
+    "facts": { "total": 1, "passed": 2, "flaky": 0, "clean": true }
+  },
+  "expect": { "outcome": "failed" }
+}
+```
+
+Capture needs the current change hash, so a case cannot be attached to a rule you have not reviewed:
+
+```sh
+HASH=$(target/release/noesis review lab/edited.noesis.json --program "Patch review" --json \
+  | jq -r '.programs[0].changeHash')
+target/release/noesis capture lab/edited.noesis.json --program "Patch review" \
+  --change-hash "$HASH" --input lab/case.json > lab/captured.noesis.json
+target/release/noesis test lab/captured.noesis.json --filter "Reject excess passes"
+```
+
+```text
+  × Reject excess passes · passed
+    line 11 · outcome expected "failed", got "passed"
+failed · 1 cases · 1 failed
+```
+
+The mistake is now caught by an ordinary test, with no solver.
+
+## Fix it
+
+```sh
+jq '.programs[0].source = .programs[0].baseline' \
+  lab/captured.noesis.json > lab/fixed.noesis.json
+target/release/noesis review lab/fixed.noesis.json --program "Patch review"
+```
+
+The review exits 0. Both cases pass, acceptance is `equivalent` to the baseline, and the invariant is `proved`.
+
+## Accept an intentional change
+
+Not every difference is a mistake. Allow one flaky test:
+
+```sh
+jq '.programs[0].source |= sub("flaky == 0"; "flaky <= 1")' \
+  lab/project.noesis.json > lab/intent.noesis.json
+target/release/noesis review lab/intent.noesis.json --program "Patch review"
+```
+
+The status is `review` and the exit code is 2. Cases and invariants hold, but the rule accepts more than its baseline and nobody has said that is intended. Read the witness, then record the decision for that exact change:
+
+```sh
+HASH=$(target/release/noesis review lab/intent.noesis.json --program "Patch review" --json \
+  | jq -r '.programs[0].changeHash')
+target/release/noesis accept lab/intent.noesis.json --program "Patch review" \
+  --change-hash "$HASH" > lab/accepted.noesis.json
+target/release/noesis review lab/accepted.noesis.json --program "Patch review"
+```
+
+The last command exits 0. Accepting never hides a failing case or a violated invariant, and any later edit to the program, policy, or cases makes the saved hash stop matching.
+
+<Callout type="warn" title="Write to a new file">
+
+These commands print the updated project. Redirecting onto the input file empties it before the command reads it.
+
+</Callout>
+
+Next: do the same in the [workbench or the editor](/docs/projects/workspace).

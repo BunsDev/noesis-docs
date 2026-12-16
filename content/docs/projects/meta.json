@@ -1,0 +1,7 @@
+{
+  "title": "Analysis and projects",
+  "description": "Test and compare rules before you rely on them",
+  "root": true,
+  "icon": "LuGitCompare",
+  "pages": ["---Start---", "first-project", "workspace", "---Check a rule---", "analysis", "policies", "discover", "history", "---Reference---", "format", "solver"]
+}
