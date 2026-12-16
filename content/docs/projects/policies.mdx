@@ -1,0 +1,46 @@
+---
+title: Policies
+description: The difference between an assumption and an invariant, the policy format, and a mistake to avoid.
+---
+
+A policy is a small JSON object that sits beside a program. It has two lists.
+
+| | Assumption | Invariant |
+| --- | --- | --- |
+| Says | Only consider reports where this is true | Every accepted report must satisfy this |
+| Effect | Narrows what the solver looks at | Adds something to prove |
+| A wrong one | Hides a real mistake | Shows up as a violation |
+
+Neither changes the runtime. A run still accepts any report that matches the declared inputs.
+
+## Format
+
+```json
+{
+  "version": 1,
+  "assumptions": [{ "name": "Possible counts", "rule": "passed <= total" }],
+  "invariants": [{ "name": "No flaky tests on pass", "rule": "flaky == 0" }]
+}
+```
+
+- Each list is optional and holds up to 16 entries.
+- A `rule` is one boolean [expression](/docs/language/expressions) over the program's inputs, up to 2,048 bytes. Beliefs and check labels are not available.
+- Names are unique across both lists.
+- Unknown fields and repeated keys are refused. So are control characters in a rule, including inside a comment.
+
+Pass a policy to `noesis analyze --policy FILE`, or store it in a [project](/docs/projects/format).
+
+## Prefer an invariant
+
+Suppose you know that a report can never have more passes than tests. It is tempting to assume it. But then a rule that wrongly accepts such a report looks fine, because the solver never considers one.
+
+```text
+ assumption  passed <= total   →  edited rule is "equivalent"
+ invariant   passed <= total   →  edited rule is "violated", total 1, passed 2
+```
+
+State it as an invariant unless something outside the program already guarantees it.
+
+[Version history](/docs/projects/history) watches for this. If a later version adds an assumption, earlier cases and invariants are still checked against the reports it excludes.
+
+Next: [Discovery](/docs/projects/discover).

@@ -5,6 +5,7 @@
     "cli",
     "workbench",
     "editor",
+    "projects",
     "runtime",
     "sdk",
     "api",

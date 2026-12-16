@@ -1,0 +1,86 @@
+---
+title: Analysis
+description: Compare the reports two programs accept, and check a property of every accepted report.
+---
+
+Analysis answers questions about all reports at once. It translates a program into arithmetic and asks a local [solver](/docs/projects/solver) for a counterexample. Every counterexample is then replayed through the ordinary evaluator before you see it.
+
+## Compare two programs
+
+The repository ships an edited copy of the patch program in which `passed == total` became `passed >= total`:
+
+```sh
+target/release/noesis analyze examples/analysis/edited-patch.noe --baseline examples/patch.noe
+```
+
+```text
+Acceptance analysis · complete · hypothetical grant
+Domain · declared input types and bounds
+Candidate can pass · true
+Acceptance compared with baseline · widened
+
+Witness · widened
+{
+  "revision": "analysis-1",
+  "facts": {
+    "total": 1,
+    "passed": 2,
+    "flaky": 0,
+    "clean": true
+  }
+}
+```
+
+Below the report, the output traces each belief and check on both sides, so you can see which line changed its mind. Solver versions may choose a different example.
+
+Both programs must declare the same inputs with the same types. The order can differ.
+
+## Add a policy
+
+A [policy](/docs/projects/policies) states what you assume about reports and what must hold for accepted ones.
+
+```sh
+target/release/noesis analyze examples/analysis/edited-patch.noe \
+  --baseline examples/patch.noe --policy examples/analysis/counts.json
+target/release/noesis analyze examples/analysis/edited-reply.noe \
+  --baseline examples/continuity.noe --policy examples/analysis/active.json
+```
+
+The first policy assumes `passed <= total`, and under it the two programs are `equivalent`. The second requires every accepted reply to satisfy `not withdrawn`. The edited rule violates that, so the command exits 1.
+
+## Read the result
+
+| Field | Values |
+| --- | --- |
+| `status` | `complete`, `contradictory` when no report satisfies the assumptions, or `unresolved` when the solver did not finish |
+| `comparison` | `equivalent`, `widened`, `narrowed`, or `both`. Present only with a baseline. |
+| `reachable` | Whether the program can accept anything. When it cannot, invariants are `vacuous`. |
+| `invariants` | Each is `proved`, `violated`, or `vacuous` |
+| `redundant` | Checks that could each be removed alone without changing what is accepted |
+| `witnesses` | One report for each claimed difference or violation, with a trace |
+
+Accepted means that the guard and every check are true. Two programs can be `equivalent` while one skips a report and the other fails it.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Analysis finished and no invariant is violated. A widened comparison still exits 0. |
+| 1 | An invariant is violated |
+| 2 | The assumptions contradict each other, or the program can never pass |
+| 3 | Unresolved |
+| 64 | Invalid program, policy, or arguments |
+
+<Callout type="info" title="To gate on a widened rule">
+
+`analyze` reports a difference without judging it. Use [`noesis review`](/docs/cli/projects) when an unreviewed difference should stop a pipeline.
+
+</Callout>
+
+## In the workbench and the editor
+
+Choose **Analyze**, then **Pin baseline**. Edit the program, open **Analyze** again, and choose **Run analysis**.
+
+![Analysis: wider acceptance, with the report that shows it and its decision paths](/projects/analysis.png)
+
+You can load the witness as a draft and record it as a normal decision. Analysis itself records nothing.
+
+Next: [Policies](/docs/projects/policies).

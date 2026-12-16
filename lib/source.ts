@@ -9,6 +9,7 @@ const lucideIcons = {
   LuTerminal: icons.Terminal,
   LuAppWindow: icons.AppWindow,
   LuPanelsTopLeft: icons.PanelsTopLeft,
+  LuGitCompare: icons.GitCompare,
   LuCpu: icons.Cpu,
   LuPackage: icons.Package,
   LuNetwork: icons.Network,

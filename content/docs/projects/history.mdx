@@ -1,0 +1,124 @@
+---
+title: Version history
+description: Compare a project with an earlier version to find protections that were lost while every current test passes.
+---
+
+A project can pass all of its own tests because the test that would fail was deleted. Version history holds the current project to what an earlier one required.
+
+This compares project files. The list of recorded decisions is [run history](/docs/workbench/history).
+
+## See two hidden regressions
+
+The repository ships both versions:
+
+```sh
+old=examples/decision-lab.noesis.json
+new=examples/weakened.noesis.json
+target/release/noesis review "$new"
+target/release/noesis review-history "$old" "$new"
+```
+
+The first command exits 0. The second exits 1:
+
+```text
+Historical review · failed   Current project · passed
+
+Patch review · matched · failed
+  Source changed
+  Domain narrowed · shared acceptance equivalent · acceptance on all inputs widened
+  Case Impossible count · removed · failed → passed · failed
+    line 11 · outcome expected "failed", got "passed"
+  assumptions · Trust test counts · added
+  Earlier invariant · Impossible count must fail · violated
+
+Reply continuity · matched · failed
+  Source changed
+  Pinned baseline changed
+  Domain equivalent · shared acceptance widened · acceptance on all inputs widened
+  Case Withdrawn reply · changed · failed → passed · failed
+    line 15 · outcome expected "failed", got "passed"
+  invariants · Withdrawn reply must fail · removed
+  Earlier invariant · Withdrawn reply must fail · violated
+```
+
+The snapshot pair and the example reports are left out here. In both programs the rule was loosened and the evidence against it disappeared: one case was deleted behind a new assumption, the other had its expectation flipped.
+
+For your own files, take the earlier version from Git:
+
+```sh
+git show HEAD~1:path/to/project.noesis.json > /tmp/earlier.noesis.json
+target/release/noesis review-history /tmp/earlier.noesis.json path/to/project.noesis.json
+```
+
+## In the Projects view
+
+Choose **Compare examples** in the library, or open a project and choose **History**, then **Import earlier** or **From library**.
+
+![Version history: an earlier invariant is violated and a removed case now passes](/projects/history.png)
+
+- **Save as regression** adds the example to the current project as a case.
+- **Restore program** brings back the earlier source, policy, baseline, and cases. Cases with new names stay.
+- **Acknowledge changes** accepts the differences for this exact pair.
+- **Export history** saves the report.
+
+## What is compared
+
+| Compared | How |
+| --- | --- |
+| Earlier cases | Run on the current program with their original evidence and expectations |
+| Earlier invariants | Checked over every report the earlier version considered, even if a new assumption excludes it |
+| Acceptance | On reports both versions consider, and over all inputs |
+| Assumptions and invariants | Added, removed, weakened, strengthened, changed, or equivalent |
+| Baseline and saved intent | Whether either changed |
+
+Acceptance over all inputs matters because an assumption limits only the analysis. Once two versions share the assumption `passed <= total`, a rule loosened for impossible counts looks the same on shared reports. It still accepts them when you run it. That difference needs review.
+
+Programs and cases are matched by exact name. A rename shows as a removal and an addition.
+
+## The verdict
+
+| Exit | Status | Meaning |
+| --- | --- | --- |
+| 0 | `passed` | Earlier and current requirements hold, and no change is waiting for a decision |
+| 1 | `failed` | A current check, an earlier case, or an earlier invariant fails |
+| 2 | `review`, `empty` | A change needs a decision, or there were no cases to compare |
+| 3 | `incompatible`, `unresolved` | A program is missing, the inputs changed, or the solver did not finish |
+| 64 | | Invalid file or arguments |
+
+## Acknowledge a reviewed change
+
+When the status is `review`, read each example, then pass the snapshot pair back:
+
+```sh
+HASH=$(target/release/noesis review-history "$old" "$new" --json | jq -r .comparisonHash)
+target/release/noesis review-history "$old" "$new" --acknowledge "$HASH" --json > review.json
+```
+
+Acknowledging applies to this pair only, so any edit asks again. It cannot turn `failed`, `incompatible`, or `unresolved` into a pass. With the two example files above, the result stays `failed`.
+
+The hash identifies the two files. It does not say who reviewed them.
+
+## Capture from the command line
+
+Save the lost case as `case.json`:
+
+```json
+{
+  "name": "Never accept more passes than tests",
+  "evidence": {
+    "revision": "analysis-1",
+    "facts": { "total": 1, "passed": 2, "flaky": 0, "clean": true }
+  },
+  "expect": { "outcome": "failed" }
+}
+```
+
+```sh
+target/release/noesis capture-history "$old" "$new" --comparison-hash "$HASH" \
+  --program "Patch review" --input case.json > with-case.noesis.json
+target/release/noesis test with-case.noesis.json
+```
+
+The last command exits 1: the current project now fails by itself. Evidence that shows no difference between the two versions is refused.
+
+Next: [Project format](/docs/projects/format).

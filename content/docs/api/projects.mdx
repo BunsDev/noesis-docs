@@ -1,0 +1,67 @@
+---
+title: Project endpoints
+description: The local API routes for analysis, project files, discovery, and version history.
+---
+
+These routes carry the same operations as the [SDK](/docs/sdk/projects), with the same field names and results. None of them reads or writes the ledger, and none accepts a grant. They follow the [request rules](/docs/api#request-rules) of every other route.
+
+| Method | Path | Body | Returns |
+| --- | --- | --- | --- |
+| `POST` | `/api/analyze` | `source`, optional `baseline`, `policy` | `AnalysisResult` |
+| `GET` | `/api/projectExample` | | `Project` |
+| `POST` | `/api/projectValidate` | `project` | `{ projectHash }` |
+| `POST` | `/api/projectTest` | `project`, optional `program`, `filter` | `ProjectReport` |
+| `POST` | `/api/projectReview` | `project`, optional `program` | `ReviewReport` |
+| `POST` | `/api/projectCapture` | `project`, `program`, `changeHash`, and the case | `Project` |
+| `POST` | `/api/projectAccept` | `project`, `program`, `changeHash` | `Project` |
+| `POST` | `/api/generate` | `source`, optional `policy`, `covered` | `Generation` |
+| `POST` | `/api/explain` | `source`, `evidence`, optional `policy` | `Explanation` |
+| `POST` | `/api/historyExample` | `{}` | `SnapshotPair` |
+| `POST` | `/api/historicalReview` | `previous`, `project`, optional `acknowledgement` | `HistoricalReport` |
+| `POST` | `/api/historicalCapture` | Both projects, `comparisonHash`, `program`, and the case | `Project` |
+
+Routes that return a project do not store it. There is no route for the desktop editor's project folder.
+
+## Analyze two programs
+
+```sh
+jq -n --rawfile source examples/analysis/edited-patch.noe --rawfile baseline examples/patch.noe \
+  '{source: $source, baseline: $baseline}' |
+curl -s "$ORIGIN/api/analyze" \
+  -H "X-Noesis: $TOKEN" -H "Origin: $ORIGIN" -H "Content-Type: application/json" \
+  --data-binary @- | jq -c '{status, comparison, facts: .witnesses[0].evidence.facts}'
+```
+
+```json
+{"status":"complete","comparison":"widened","facts":{"total":1,"passed":2,"flaky":0,"clean":true}}
+```
+
+## Review a project
+
+```sh
+jq '{project: .}' examples/decision-lab.noesis.json |
+curl -s "$ORIGIN/api/projectReview" \
+  -H "X-Noesis: $TOKEN" -H "Origin: $ORIGIN" -H "Content-Type: application/json" \
+  --data-binary @- | jq -c '{status, total, failed}'
+```
+
+```json
+{"status":"passed","total":4,"failed":0}
+```
+
+A `failed`, `review`, or `unresolved` result is still HTTP 200. Read `status` in the body.
+
+## Body limits
+
+| Routes | Limit |
+| --- | --- |
+| `/api/preview`, `/api/run` | 96 KiB |
+| `/api/analyze` | 1 MiB |
+| `/api/project…`, `/api/generate`, `/api/explain`, `/api/historyExample` | 40 MiB |
+| `/api/historicalReview`, `/api/historicalCapture` | 72 MiB |
+
+The server works on two bodies above 1 MiB at a time. Later ones wait for a turn, and small requests are not held up. Closing the connection cancels a review that is no longer wanted, although a solver query already running may finish first.
+
+On these routes a body that repeats an object key is refused with 400 and `Duplicate key "NAME"`. See [Repeated keys](/docs/projects/format#repeated-keys).
+
+Next: [Errors](/docs/api/errors).

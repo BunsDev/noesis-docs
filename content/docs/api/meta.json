@@ -3,5 +3,5 @@
   "description": "The loopback HTTP contract",
   "root": true,
   "icon": "LuNetwork",
-  "pages": ["endpoints", "errors"]
+  "pages": ["endpoints", "projects", "errors"]
 }

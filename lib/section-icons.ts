@@ -8,6 +8,7 @@ export const sectionIcons: Record<string, IconName> = {
   cli: 'terminal-window-duotone',
   workbench: 'app-window-duotone',
   editor: 'sidebar-simple-duotone',
+  projects: 'scales-duotone',
   runtime: 'cpu-duotone',
   sdk: 'package-duotone',
   api: 'plugs-connected-duotone',

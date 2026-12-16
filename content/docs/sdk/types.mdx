@@ -3,7 +3,7 @@ title: Types
 description: The TypeScript contracts for programs, plans, decisions, comparisons, and errors.
 ---
 
-The SDK re-exports every type from `packages/sdk/src/contracts.ts`. The same shapes are what the CLI prints with `--json` and what the [local API](/docs/api/endpoints) returns, and a contract test type-checks live payloads against them.
+The SDK re-exports every type from `packages/sdk/src/contracts.ts`. This page covers decisions. The project and analysis types are in [Analysis and projects](/docs/sdk/projects#types). The same shapes are what the CLI prints with `--json` and what the [local API](/docs/api/endpoints) returns, and a contract test type-checks live payloads against them.
 
 ```ts
 import type { Decision, Evidence, Plan, Request } from "noesis-local"
@@ -86,7 +86,7 @@ export interface Preview extends Snapshot {
 }
 ```
 
-The engine string is `noesis/0.1` in version 0.2. The record format did not change, so decisions written by either version verify in both.
+The engine string is still `noesis/0.1` in version 0.4. The record format has not changed since 0.1, so older decisions verify in newer versions.
 
 ## Requests and proposals
 

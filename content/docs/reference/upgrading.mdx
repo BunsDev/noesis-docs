@@ -1,20 +1,33 @@
 ---
-title: Upgrading from 0.1.0
-description: Bring a 0.1.0 ledger to 0.2 on a copy, verify it before adopting it, and know what changed around the unchanged record format.
+title: Upgrading
+description: Move between versions, bring a 0.1.0 ledger forward on a copy, and know what changed around the unchanged record format.
 ---
 
-Noesis 0.2 replaced the JavaScript implementation with a Rust core. The language, the examples, and the record format did not change, so decisions written by 0.1.0 remain readable and verifiable. The ledger needs one small structural upgrade, which happens the first time 0.2 opens the file.
+## From 0.2 or 0.3
+
+Pull the new version and [rebuild](/docs/guide/install#update-or-rebuild). Nothing needs migrating. Programs, reports, records, and ledgers are unchanged, and records written by 0.1 and 0.2 still verify.
+
+| Version | Adds |
+| --- | --- |
+| 0.3 | [Analysis and projects](/docs/projects): policies, regression tests, change review, and discovery. The editor now shares the Noesis version number, and keeps its ledger and drafts from 0.0.1. |
+| 0.4 | [Version history](/docs/projects/history): replay an earlier project against the current one |
+
+The formal commands need [Z3](/docs/projects/solver). Everything from 0.2 works without it.
+
+## From 0.1.0
+
+Noesis 0.2 replaced the JavaScript implementation with a Rust core. The language, the examples, and the record format did not change, so decisions written by 0.1.0 remain readable and verifiable. The ledger needs one small structural upgrade, which happens the first time 0.2 or later opens the file.
 
 ## Before you start
 
 - Work on a copy. Keep the original ledger in a private directory until you have verified the copy.
 - Stop every process that writes to the ledger: any running `studio`, CLI command, or script using the SDK.
 - Do not copy a live database file by hand. A plain file copy can miss its journal or write-ahead log. Use SQLite's online backup, as below.
-- Build 0.2 first. See [Install](/docs/guide/install).
+- Build the current version first. See [Install](/docs/guide/install).
 
 ## Upgrade a copy
 
-From the 0.2 checkout root, with `sqlite3` installed, substitute the old ledger's path and an attempt ID you know.
+From the checkout root, with `sqlite3` installed, substitute the old ledger's path and an attempt ID you know.
 
 ```sh
 mkdir -m 700 migration
@@ -61,8 +74,8 @@ The migration is structural. No row is rewritten, no ID changes, and no receipt 
 | Attempt and receipt rows | Bodies and hashes are byte-for-byte unchanged |
 | Attempt IDs and history order | The `seq` column is untouched |
 | Digests | Source, evidence, request key, attempt, and receipt hashes all still verify |
-| Module identity | 0.2 emits the same WebAssembly bytes, so recorded module hashes match |
-| Engine string | New 0.2 decisions are still written as `noesis/0.1` |
+| Module identity | Later versions emit the same WebAssembly bytes, so recorded module hashes match |
+| Engine string | New decisions are still written as `noesis/0.1` |
 | Unresolved attempts | A reservation without a receipt stays `unknown` |
 | Model decisions | Historical `ollama:` proposals verify without inference |
 
@@ -100,6 +113,6 @@ The new diagnostic fields and the `includeProposal` option are additions to the 
 
 ## Cross-version qualification
 
-The repository's differential harness regenerates a 0.1 ledger from the original archive, opens an independent copy with 0.2, and checks that history, records, plans, and emitted module bytes match, and that each implementation verifies the other's records. It needs the external 0.1.0 archive. See [Qualification](/docs/reference/qualification).
+The repository's differential harness regenerates a 0.1 ledger from the original archive, opens an independent copy with the current version, and checks that history, records, plans, and emitted module bytes match, and that each implementation verifies the other's records. It needs the external 0.1.0 archive. See [Qualification](/docs/reference/qualification).
 
 Next: [Ledger](/docs/runtime/ledger) for the schema you just upgraded to.

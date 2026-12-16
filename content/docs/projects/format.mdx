@@ -1,0 +1,85 @@
+---
+title: Project format
+description: The fields of a .noesis.json project file, its limits, and the hashes that tie a review to exact content.
+---
+
+A project is one JSON object. Sources, baselines, policies, and expected cases travel together, so it can be copied or committed to Git like any other file. `noesis example-project` prints a complete one.
+
+## A small project
+
+```json
+{
+  "version": 1,
+  "name": "Mail",
+  "programs": [
+    {
+      "name": "Reply",
+      "source": "familiar Reply {\n  intent \"Check withdrawal\"\n  input withdrawn: bool\n  belief active = not withdrawn\n  propose assess when true\n  sandbox wasm\n  check \"Active\" = active\n  view \"Reply\" { show active \"Active\" }\n}",
+      "policy": {
+        "version": 1,
+        "invariants": [{ "name": "Active only", "rule": "not withdrawn" }]
+      },
+      "cases": [
+        {
+          "name": "Withdrawn",
+          "evidence": { "revision": "r1", "facts": { "withdrawn": true } },
+          "expect": { "outcome": "failed", "checks": { "Active": false } }
+        }
+      ]
+    }
+  ]
+}
+```
+
+## Fields
+
+| Object | Required | Optional |
+| --- | --- | --- |
+| Project | `version` (1), `name`, `programs` (1 to 32) | `description`, up to 4,096 bytes |
+| Program | `name`, `source`, `cases` | `baseline` source, [`policy`](/docs/projects/policies), `accepted` change hash |
+| Case | `name`, `evidence`, `expect` | `origin`, written when a case is captured |
+| Expectation | At least one of `outcome`, `eligible`, `beliefs`, `checks` | |
+
+- `outcome` is `passed`, `failed`, or `skipped`. A false guard gives `skipped`.
+- `beliefs` and `checks` map names to booleans. A case can assert just the ones that matter.
+- Names are printable and at most 120 characters. Program names are unique in a project, and case names in a program.
+- `origin` keeps the source, baseline, policy, and property a case came from. Changing the evidence by hand removes it.
+
+The whole file is validated every time, including parts you did not select. An unknown field, an unsupported version, a program that does not parse, or a report with the wrong inputs is an error.
+
+## Limits
+
+| Limit | Value |
+| --- | --- |
+| File size | 32 MiB |
+| Programs | 32 |
+| Cases in a project | 10,000 |
+| Assumptions and invariants | 16 of each per program |
+
+A test report repeats every observed belief and check, so thousands of cases with long labels can give a report much larger than the project. The desktop editor refuses to export a report above 128 MiB.
+
+## Repeated keys
+
+Most JSON parsers keep the last of two equal keys without a word. In a project that could drop an expectation, so the CLI, the local API, and the desktop library refuse the file:
+
+```text
+Noesis · Duplicate key "version" at line 2 column 25
+```
+
+**Import JSON** in the Projects view and the SDK receive JSON that is already parsed. There the last value has won, and the repetition cannot be seen.
+
+## Hashes
+
+| Hash | Covers | Used for |
+| --- | --- | --- |
+| `projectHash` | The whole project | Telling whether a report matches a file |
+| `changeHash` | Program name, source, baseline, policy, and all cases | [Capture and accept](/docs/cli/projects). A saved `accepted` hash counts only while it matches. |
+| `comparisonHash` | Both project hashes, in order | [Version history](/docs/projects/history) |
+
+Changing whitespace in the JSON keeps the hashes. Reordering named keys can change them. A hash identifies content. It does not authenticate anyone.
+
+## Compatibility
+
+Project files are version 1 since Noesis 0.3, and 0.4 reads them unchanged. Programs, reports, [records](/docs/runtime/records), and ledgers from earlier versions need no migration.
+
+Next: [Solver](/docs/projects/solver).

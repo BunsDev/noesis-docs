@@ -1,6 +1,6 @@
 # Noesis Docs
 
-The manual for [Noesis](https://github.com/BunsDev/noesis) 0.2.0: the typed language, the native CLI, the local workbench, the desktop editor, the runtime and ledger, the Node SDK, and the loopback API.
+The manual for [Noesis](https://github.com/BunsDev/noesis) 0.4.0: the typed language, the native CLI, analysis and projects, the local workbench, the desktop editor, the runtime and ledger, the Node SDK, and the loopback API.
 
 The layout and visual design follow [OpenCoven/coven-docs](https://github.com/OpenCoven/coven-docs): the same Next.js and Fumadocs stack, type system, page header, sidebar, and portal structure, with Noesis content and marks.
 
@@ -36,7 +36,7 @@ The site builds and renders with no network: fonts are bundled under `app/fonts`
 | `docs/site-manifest.json` | Sections, stability labels, and the source path each section is written from |
 | `app/` | Routes, the landing page, global styles, and bundled fonts |
 | `components/` | Portal, hub cards, status header, sidebar rails, icons, diagrams |
-| `public/editor/` | Screenshots of the desktop editor, generated in the Noesis repository |
+| `public/editor/`, `public/projects/` | Screenshots of the desktop editor and the Projects view, generated in the Noesis repository |
 | `lib/noe-grammar.mjs` | Syntax highlighting for `noe` code fences |
 | `scripts/check-content.mjs` | The content contract check |
 | `scripts/check-secrets.mjs`, `.githooks/` | The pre-commit secret check |
@@ -50,7 +50,7 @@ The site builds and renders with no network: fonts are bundled under `app/fonts`
 - A section index page renders `<HubCards href="/docs/<section>" />` to list its pages.
 - Draw a diagram with a `mermaid` code fence. `components/mermaid.tsx` renders it in the browser in the site's light or dark colours. Keep diagrams top-down (`flowchart TB`) so they stay readable in the page column.
 - Screenshots live under `public/<section>/` and are referenced with an absolute path (`/editor/window.png`).
-- Write against the 0.2.0 source. Where a README and the source disagree, the source wins, and the page says what was actually observed.
+- Write against the 0.4.0 source. Where a README and the source disagree, the source wins, and the page says what was actually observed.
 
 ## Secret checks
 

@@ -5,7 +5,7 @@ description: Call the Noesis decision engine synchronously from Node through a n
 
 import { HubCards } from '@/components/hub-cards';
 
-The SDK exposes the same Rust core that the CLI and workbench use: the parser, binder, planner, compiler, runtime, verifier, and SQLite ledger. Calls are synchronous. There are no promises, no worker threads, and no network.
+The SDK exposes the same Rust core that the CLI and workbench use: the parser, binder, planner, compiler, runtime, verifier, and SQLite ledger. Calls are synchronous. There are no promises and no network. Formal analysis starts a local [solver](/docs/projects/solver) process.
 
 ## What you get
 
@@ -54,6 +54,8 @@ try {
 ```
 
 `base` is granted and passes its three checks. `child` forks it without a grant, so it is recorded as `denied` and no check starts. Both records verify, and the comparison shows the status pair `passed`, `denied` and the grant pair `true`, `false`.
+
+To test or compare rules without recording anything, see [Analysis and projects](/docs/sdk/projects).
 
 ## Rules for callers
 

@@ -59,11 +59,11 @@ Attempt IDs are not part of the language, but they share the same validator and 
 
 ## Surface limits
 
-Two limits belong to the surfaces around the language and are listed here for completeness.
+Two limits belong to the surfaces around the language and are listed here for completeness. Policies and project files have [their own limits](/docs/projects/format#limits).
 
 | Surface | Limit |
 | --- | --- |
-| Local API request body | 98,304 bytes (96 KiB), read within ten seconds |
+| Local API request body | 98,304 bytes (96 KiB) for previews and runs. [Larger for project routes](/docs/api/projects#body-limits). Read within ten seconds. |
 | History listing | 1 to 100 rows per call. The CLI and API return the newest 50 |
 
 A source file that fits the API body limit can still exceed the 32 KiB source limit. The API then answers with the source diagnostic. See [Errors](/docs/api/errors).

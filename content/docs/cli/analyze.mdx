@@ -1,0 +1,43 @@
+---
+title: Analyze
+description: Compare two programs and check invariants with noesis analyze.
+---
+
+`noesis analyze` finds reports that change what a program accepts. It opens no ledger. It needs [Z3](/docs/projects/solver).
+
+```sh
+target/release/noesis analyze PROGRAM.noe [--baseline OLD.noe] [--policy POLICY.json] [--json]
+```
+
+| Flag | Meaning |
+| --- | --- |
+| `--baseline FILE` | Compare against this program. It must declare the same inputs. |
+| `--policy FILE` | Apply a [policy](/docs/projects/policies), up to 512 KiB |
+| `--json` | Print the full [`AnalysisResult`](/docs/sdk/projects#analysis) |
+
+```sh
+target/release/noesis analyze examples/continuity.noe --policy examples/analysis/active.json
+```
+
+```text
+Acceptance analysis · complete · hypothetical grant
+Domain · declared input types and bounds
+Candidate can pass · true
+  proved · Withdrawn replies never pass  (not withdrawn)
+```
+
+Without a baseline there is no comparison, only the policy's invariants and whether the program can pass at all.
+
+## Exit codes
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Finished, with no violated invariant. A widened or narrowed comparison is still 0. |
+| 1 | An invariant is violated |
+| 2 | Contradictory assumptions, or a program that can never pass |
+| 3 | Unresolved |
+| 64 | Invalid input, or a flag that belongs to another command such as `--allow-assess` |
+
+[Analysis](/docs/projects/analysis) explains the result in full.
+
+Next: [Projects](/docs/cli/projects).

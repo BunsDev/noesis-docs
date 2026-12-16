@@ -9,6 +9,10 @@ Terms are listed alphabetically. Each entry links to the page that defines it in
 
 The only effect in the language. To assess is to run a program's declared checks over one bound report in the sandbox. A program proposes it with `propose assess when`, and the host must grant it for each attempt. See [Runtime](/docs/runtime).
 
+## Assumption
+
+A policy rule that limits which reports analysis considers. It does not change what the runtime accepts. See [Policies](/docs/projects/policies).
+
 ## Attempt
 
 One request to decide, identified by an attempt ID. The attempt is written to the ledger before any check runs and holds the program, the bound report, the beliefs, the proposal, and the grant. See [Records](/docs/runtime/records#attempt-fields).
@@ -17,9 +21,17 @@ One request to decide, identified by an attempt ID. The attempt is written to th
 
 A label of up to 64 ASCII letters, digits, underscores, or hyphens, starting with a letter or digit. You supply one or the runtime allocates a UUID. Repeating an ID returns the stored decision for an identical request and is rejected for a different one. See [Recovery](/docs/runtime/recovery#what-attempt-ids-deduplicate).
 
+## Baseline
+
+An earlier source pinned beside a program, used to show what an edit accepts or rejects differently. See [Analysis](/docs/projects/analysis).
+
 ## Belief
 
 A named boolean expression over inputs and earlier beliefs, declared with `belief`. Beliefs are computed by the host for every plan, whether or not an assessment is granted. They are declared expressions, not observations of a model's internals. See [Programs](/docs/language/programs).
+
+## Change hash
+
+A digest of one program in a project: its name, source, baseline, policy, and cases. Capturing a case or accepting a change needs the current one. See [Project format](/docs/projects/format#hashes).
 
 ## Check
 
@@ -49,9 +61,17 @@ The host's permission to assess, given as an explicit boolean for one attempt: `
 
 The proposal condition: the boolean expression after `propose assess when`. When it is false the decision is `skipped` regardless of the grant. Records store it under `guard`. See [Statuses](/docs/runtime/statuses).
 
+## Invariant
+
+A policy rule that every accepted report must satisfy. See [Policies](/docs/projects/policies).
+
 ## Ledger
 
 The local SQLite database that stores attempts and receipts, by default `.noesis/ledger.sqlite` under the working directory. It is append-only through its schema and stores everything in plaintext. See [Ledger](/docs/runtime/ledger).
+
+## Project
+
+One `.noesis.json` file holding programs, baselines, policies, and expected cases. See [Project format](/docs/projects/format).
 
 ## Proposal
 
@@ -81,6 +101,10 @@ The deterministic part of a decision, computed from a program and a report witho
 
 The one-word outcome in a receipt: `passed`, `failed`, `denied`, `skipped`, `blocked`, or `unknown`. See [Statuses](/docs/runtime/statuses).
 
+## Unresolved
+
+The result of a formal question the solver could not answer. It is never a pass. See [Solver](/docs/projects/solver#unresolved).
+
 ## Verification
 
 Replaying a record from its own contents and comparing the result with what was stored. A verified record is internally consistent. It is not signed and proves nothing about where it came from. See [Verification](/docs/runtime/verification).
@@ -88,6 +112,10 @@ Replaying a record from its own contents and comparing the result with what was 
 ## View
 
 The titled list of fields a program chooses to display, declared with `view`. The CLI summary line and the workbench overview show these fields. A view affects presentation only. See [Programs](/docs/language/programs).
+
+## Witness
+
+A concrete report that demonstrates a difference or a violation. Each one is replayed before it is shown. See [Analysis](/docs/projects/analysis).
 
 ## Worker
 

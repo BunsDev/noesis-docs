@@ -26,7 +26,7 @@ These are decided before the request body is read.
 | --- | --- | --- |
 | `Use the printed loopback URL` | The `Host` header is not the printed host and port, an `Origin` header names a different origin, or `Sec-Fetch-Site` reports a cross-site context. | Use `http://127.0.0.1:PORT` exactly as printed. Do not use `localhost`. |
 | `Reload the local workbench` | `X-Noesis` is missing or does not match the current session value. | Read the value again from the index page. It changes on every restart. |
-| `Expected same-origin request` | A `POST` to `/api/preview` or `/api/run` has no `Origin` header. | Send `Origin` with the printed origin. |
+| `Expected same-origin request` | A `POST` has no `Origin` header. | Send `Origin` with the printed origin. |
 
 Because the session check comes first, a request without a valid `X-Noesis` header receives 403 even for a path that does not exist.
 

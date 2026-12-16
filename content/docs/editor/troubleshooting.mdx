@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting
-description: Common problems when building and using the desktop editor, and what version 0.0.1 leaves out.
+description: Common problems when building and using the desktop editor, and what it does not do yet.
 ---
 
 ## Starting
@@ -44,6 +44,16 @@ Noesis Editor  interface connected  ledger <path>
 | The workspace is empty after a reinstall | Files live in the application's local storage. Export a copy from **Settings** before removing the application's data. |
 | **Local storage is unavailable or full** | The workspace could not be saved. Export a copy from **Settings**, or one file with **Export the open file** in quick actions, then remove files you no longer need. |
 
+## Projects and analysis
+
+| Symptom | Cause and fix |
+| --- | --- |
+| **Could not start local Z3** | The editor cannot find `z3`. See [Solver](/docs/projects/solver). Tests still run. |
+| **File changed on disk** | Another program saved the project. Use **Reload** to open that version, or **Save as** to keep yours. |
+| **Duplicate key** when opening a project | The file repeats a key. Remove one of the two. See [Repeated keys](/docs/projects/format#repeated-keys). |
+| A project saved in the workbench is missing | The workbench keeps projects in the browser. Use **Export JSON** there, then **Import JSON** here. |
+| The badge reads `failed`, but every test passes | A comparison with an earlier version is open, or an invariant is violated. Look at **History** and **Review**. |
+
 ## The window
 
 | Symptom | Cause and fix |
@@ -52,17 +62,17 @@ Noesis Editor  interface connected  ledger <path>
 | The sidebar is gone | It is collapsed. Press Cmd/Ctrl + B, or use the toggle beside the window controls. |
 | Empty space at the left of the title bar in full screen | The space is reserved for the window controls, which macOS hides in full screen. |
 
-## Not in 0.0.1
+## Not yet available
 
 | Missing | Until then |
 | --- | --- |
-| Opening and saving files in place on disk | Import files, and export the record or the workspace |
+| Opening and saving loose `.noe` files in place | Keep programs in a [project](/docs/projects/workspace), or import and export files |
 | Model proposals | Use the CLI's [optional model proposals](/docs/optional/model-proposals) |
 | A light presentation | One dark presentation |
 | Paging through older history | `noesis history` and `noesis show` |
 | Hiding the macOS window controls while the sidebar is collapsed | They stay, and the header starts past them |
 | The overlay title bar on Linux | Linux keeps its system title bar, and Linux builds are untested |
 | Windows | Not supported by the core |
-| A packaged, signed application | Run from source |
+| A signed application | Run from source, or [build one locally](/docs/editor#build-a-local-application) |
 
 For problems with the core, the CLI, or the workbench, see the main [Troubleshooting](/docs/reference/troubleshooting) page.
