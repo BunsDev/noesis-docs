@@ -1,6 +1,6 @@
 ---
 title: Project endpoints
-description: The local API routes for analysis, project files, discovery, and version history.
+description: The local API routes for analysis, project files, discovery, version history, and bundles.
 ---
 
 These routes carry the same operations as the [SDK](/docs/sdk/projects), with the same field names and results. None of them reads or writes the ledger, and none accepts a grant. They follow the [request rules](/docs/api#request-rules) of every other route.
@@ -19,6 +19,10 @@ These routes carry the same operations as the [SDK](/docs/sdk/projects), with th
 | `POST` | `/api/historyExample` | `{}` | `SnapshotPair` |
 | `POST` | `/api/historicalReview` | `previous`, `project`, optional `acknowledgement` | `HistoricalReport` |
 | `POST` | `/api/historicalCapture` | Both projects, `comparisonHash`, `program`, and the case | `Project` |
+| `POST` | `/api/bundleCreate` | `project`, optional `previous`, `acknowledgement` | `VerificationBundle` |
+| `POST` | `/api/bundleInspect` | `bundle`, as an object or its file text | `BundleInspection` |
+| `POST` | `/api/bundleVerify` | `bundle`, as an object or its file text | `BundleVerification` |
+| `POST` | `/api/bundleExample` | `name` | `VerificationBundle` |
 
 Routes that return a project do not store it. There is no route for the desktop editor's project folder.
 
@@ -59,6 +63,7 @@ A `failed`, `review`, or `unresolved` result is still HTTP 200. Read `status` in
 | `/api/analyze` | 1 MiB |
 | `/api/project…`, `/api/generate`, `/api/explain`, `/api/historyExample` | 40 MiB |
 | `/api/historicalReview`, `/api/historicalCapture` | 72 MiB |
+| `/api/bundle…` | 193 MiB, for a bundle of up to 96 MiB |
 
 The server works on two bodies above 1 MiB at a time. Later ones wait for a turn, and small requests are not held up. Closing the connection cancels a review that is no longer wanted, although a solver query already running may finish first.
 

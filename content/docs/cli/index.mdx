@@ -24,7 +24,11 @@ The pages in this section write runnable commands as `target/release/noesis` and
 `noesis`, `noesis help`, `noesis --help`, and `noesis -h` all print the same text and exit 0:
 
 ```text
-Noesis 0.4 · local decision workbench
+Noesis 0.5 · local decision workbench
+  noesis bundle create PROJECT [--preview]
+  noesis bundle compare EARLIER CURRENT [--acknowledge HASH] [--preview]
+  noesis bundle inspect|verify|review BUNDLE [--json]
+  noesis bundle extract BUNDLE --output NEW_DIRECTORY
   noesis review-history EARLIER CURRENT [--acknowledge HASH] [--json]
   noesis capture-history EARLIER CURRENT --program NAME --input CASE.json --comparison-hash HASH
   noesis example-project > project.noesis.json
@@ -67,6 +71,7 @@ There is no per-command help. An unknown command, or a known command with the wr
 | [`noesis verify-file RECORD.json`](/docs/cli/verify#verify-an-exported-record) | Check an exported decision without a ledger. | Not opened |
 | [`noesis analyze PROGRAM.noe`](/docs/cli/analyze) | Compare two programs and check invariants. | Not opened |
 | [`noesis test`, `review`, and other project commands](/docs/cli/projects) | Test, review, extend, and compare project files. | Not opened |
+| [`noesis bundle`](/docs/cli/bundle) | Create, inspect, verify, and extract verification bundles. | Not opened |
 | [`noesis studio`](/docs/cli/studio) | Serve the workbench on loopback. | Read and written |
 | [`noesis demo`](/docs/cli/demo) | Record a pass, a failed fork, and a denial from the patch example. | Written |
 
@@ -76,13 +81,13 @@ Flags can appear before or after the command and its arguments.
 
 | Flag | Applies to | Meaning |
 | --- | --- | --- |
-| `--json` | `check`, `run`, `fork`, `history`, `show`, `demo`, `analyze`, `test`, `review`, `review-history` | Print pretty-printed JSON instead of the terminal view. `compare`, `verify`, and `verify-file` always print JSON. |
+| `--json` | `check`, `run`, `fork`, `history`, `show`, `demo`, `analyze`, `test`, `review`, `review-history`, `bundle inspect`, `bundle verify` | Print pretty-printed JSON instead of the terminal view. `compare`, `verify`, and `verify-file` always print JSON. |
 | `--db FILE` | Every command that opens a ledger | Choose the SQLite ledger for this invocation. |
 | `--help`, `-h` | Any | Print the help text and exit 0. |
 
-Command-specific flags are `--input`, `--allow-assess`, `--id`, and `--model` on [`run` and `fork`](/docs/cli/run), and `--port` on [`studio`](/docs/cli/studio). [`analyze`](/docs/cli/analyze) and the [project commands](/docs/cli/projects) have their own, and refuse the run flags. An unrecognized flag is an error with exit 64.
+Command-specific flags are `--input`, `--allow-assess`, `--id`, and `--model` on [`run` and `fork`](/docs/cli/run), and `--port` on [`studio`](/docs/cli/studio). [`analyze`](/docs/cli/analyze), the [project commands](/docs/cli/projects), and [`bundle`](/docs/cli/bundle) have their own, and refuse the run flags. An unrecognized flag is an error with exit 64.
 
-Errors are written to standard error as one line starting with `Noesis · `. `--json` does not change the error format.
+Errors are written to standard error as one line starting with `Noesis · `. `--json` does not change the error format. [`bundle`](/docs/cli/bundle#errors) is the exception: its errors start with a code, and follow `--json`.
 
 ## Choose a ledger
 

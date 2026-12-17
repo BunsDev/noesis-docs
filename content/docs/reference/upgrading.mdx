@@ -3,7 +3,7 @@ title: Upgrading
 description: Move between versions, bring a 0.1.0 ledger forward on a copy, and know what changed around the unchanged record format.
 ---
 
-## From 0.2 or 0.3
+## From 0.2, 0.3, or 0.4
 
 Pull the new version and [rebuild](/docs/guide/install#update-or-rebuild). Nothing needs migrating. Programs, reports, records, and ledgers are unchanged, and records written by 0.1 and 0.2 still verify.
 
@@ -11,8 +11,27 @@ Pull the new version and [rebuild](/docs/guide/install#update-or-rebuild). Nothi
 | --- | --- |
 | 0.3 | [Analysis and projects](/docs/projects): policies, regression tests, change review, and discovery. The editor now shares the Noesis version number, and keeps its ledger and drafts from 0.0.1. |
 | 0.4 | [Version history](/docs/projects/history): replay an earlier project against the current one |
+| 0.5 | [Verification bundles](/docs/projects/bundles): send a review that someone else can check. The desktop editor is renamed. |
 
 The formal commands need [Z3](/docs/projects/solver). Everything from 0.2 works without it.
+
+A bundle can be verified only by the version that made it. After an upgrade, make a new bundle from the project files.
+
+### The editor's new identifier
+
+In 0.5 the desktop editor is called Noesis Review and its identifier changed from `dev.opencoven.noesis.editor` to `dev.opencoven.noesis.review`. It starts with an empty ledger, no drafts, and default settings. Your earlier data stays where it was.
+
+| What | After the upgrade |
+| --- | --- |
+| Decisions | Still in the old ledger. Open it with `NOESIS_DB`, as below. |
+| Drafts, settings, and unsaved project edits | Still in the old application's storage. Open the 0.4 editor to export what you need. |
+| Projects in `~/Noesis Projects` | Shared. They appear as before. |
+
+On macOS, this opens the editor on the earlier ledger:
+
+```sh
+NOESIS_DB="$HOME/Library/Application Support/dev.opencoven.noesis.editor/ledger.sqlite" npm run editor
+```
 
 ## From 0.1.0
 

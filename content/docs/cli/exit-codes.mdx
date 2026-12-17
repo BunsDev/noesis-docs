@@ -3,7 +3,7 @@ title: Exit codes
 description: What each noesis exit code means and which commands use the assessment mapping.
 ---
 
-The CLI uses five exit codes. Results go to standard output. Errors go to standard error as one line starting with `Noesis · `.
+Most commands use the five exit codes below. [`bundle`](/docs/cli/bundle#exit-codes) adds 4, 5, and 74. Results go to standard output. Errors go to standard error as one line starting with `Noesis · `, or with a code for `bundle`.
 
 | Exit | Meaning |
 | --- | --- |
@@ -21,6 +21,7 @@ The CLI uses five exit codes. Results go to standard output. Errors go to standa
 | `verify`, `verify-file` | 0, 3, 64 | 0 when the record is consistent, including a consistent failed decision. 3 when the outcome is `unknown`. 64 when the record is inconsistent or missing. |
 | `analyze` | 0, 1, 2, 3, 64 | 1 for a violated invariant. 2 for contradictory assumptions or a program that can never pass. See [Analyze](/docs/cli/analyze#exit-codes). |
 | `test`, `review`, `review-history`, `generate`, `explain` | 0, 1, 2, 3, 64 | See [Projects](/docs/cli/projects#exit-codes). |
+| `bundle` | 0, 1, 2, 3, 4, 5, 64, 74 | 4 for an incompatible bundle, 5 for an inconsistent one, 74 for a file that cannot be read or written. See [Bundle](/docs/cli/bundle#exit-codes). |
 | `capture`, `accept`, `capture-history`, `example-project` | 0, 64 | 0 when the project was printed. |
 | `check`, `history`, `show`, `compare`, `demo`, `studio`, `help` | 0, 64 | 0 on completion. `show` exits 0 for a failed or denied attempt. `demo` exits 0 although it records a failure and a denial. |
 

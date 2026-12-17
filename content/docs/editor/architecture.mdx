@@ -85,12 +85,14 @@ The interface makes one kind of call: the `noesis` command with an operation nam
 | `verify` | `record` | Whether the record is consistent |
 | `export` | `name`, `contents` | The path of the file written |
 | `analyze` | `source`, optional `baseline`, `policy` | The [analysis](/docs/projects/analysis) |
-| `projectFiles` | none | The projects folder and the files in it |
+| `projectFiles` | none | The projects folder, and the projects and bundles in it |
+| `projectBundleOpen` | `file` | The text of a bundle in the projects folder |
 | `projectOpen` | `file` | The project and its revision |
 | `projectSave` | `file`, `project`, optional `revision` | The new revision. Without a revision it only creates. |
 | `projectExample`, `projectValidate`, `projectTest`, `projectReview`, `projectCapture`, `projectAccept` | As in the [local API](/docs/api/projects) | The same results |
 | `generate`, `explain` | As in the local API | The same results |
 | `historyExample`, `historicalReview`, `historicalCapture` | As in the local API | The same results |
+| `bundleCreate`, `bundleInspect`, `bundleVerify`, `bundleExample` | As in the local API | The same results |
 
 Three rules hold for every call:
 

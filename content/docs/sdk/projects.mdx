@@ -1,6 +1,6 @@
 ---
 title: Analysis and projects
-description: The SDK functions and types for analysis, project files, discovery, and version history.
+description: The SDK functions and types for analysis, project files, discovery, version history, and bundles.
 ---
 
 These functions evaluate rules and project files. None of them takes a `Ledger`, grants an assessment, or writes a file. Functions that change a project return a new object, and your code decides where to save it.
@@ -21,6 +21,11 @@ Each call is synchronous. A formal question can take a few seconds, so keep it o
 | `historyExample()` | `SnapshotPair` | No |
 | `historicalReview({ previous, project, acknowledgement? })` | `HistoricalReport` | Yes |
 | `historicalCapture({ previous, project, comparisonHash, program, name, evidence, expect })` | `Project` | No |
+| `bundleCreate({ project, previous?, acknowledgement? })` | `VerificationBundle` | For formal results |
+| `bundleInspect({ bundle })` | `BundleInspection` | No |
+| `bundleVerify({ bundle })` | `BundleVerification` | For formal results |
+| `bundleExtract({ bundle })` | `{ project, previous? }` | No |
+| `bundleExample({ name })` | `VerificationBundle` | No |
 
 Malformed input throws a [`Diagnostic`](/docs/sdk/types#diagnostic). So does a hash that no longer matches. A failed test or a violated invariant is a result, not an exception.
 
@@ -76,6 +81,24 @@ for (const p of report.programs) console.log(p.name, p.change, p.status)
 Patch review matched failed
 Reply continuity matched failed
 ```
+
+## Verify a bundle
+
+```js
+import assert from "node:assert/strict"
+import { bundleExample, bundleVerify } from "noesis-local"
+
+const result = bundleVerify({ bundle: bundleExample({ name: "inconsistent" }) })
+assert.equal(result.status, "inconsistent")
+assert.equal(result.policy, "failed")
+for (const d of result.discrepancies) console.log(d.path, d.supplied, "→", d.computed)
+```
+
+```text
+claim.status passed → failed
+```
+
+Accept a bundle only when `status` is `reproduced` and `policy` is `passed`. When you read a file you received, pass its text rather than a parsed object, so a repeated key is still noticed. See [Verification bundles](/docs/projects/bundles).
 
 ## Types
 
@@ -137,6 +160,26 @@ export interface HistoricalAnalysis {
 ```
 
 Each matched program in a `HistoricalReport` also has `sourceChanged`, `baselineChanged`, `acceptedChanged`, and a `replay` of the earlier cases. See [What is compared](/docs/projects/history#what-is-compared).
+
+### Bundles
+
+```ts
+export interface BundleVerification {
+  status: "reproduced" | "inconsistent" | "unresolved" | "incompatible";
+  structure: boolean;
+  integrity: boolean;
+  policy: HistoricalStatus | "invalid";
+  engine: string;
+  solver: string;
+  contentHash: string;
+  concrete: { total: number; failed: number };
+  formal: "complete" | "unresolved" | "incompatible";
+  witnessesChecked: number;
+  pending: string[];
+  local: HistoricalReport | ReviewReport | null;
+  discrepancies: BundleIssue[];
+}
+```
 
 The full set is in [`contracts.ts`](https://github.com/BunsDev/noesis/blob/main/packages/sdk/src/contracts.ts).
 

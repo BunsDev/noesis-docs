@@ -1,0 +1,153 @@
+---
+title: Verification bundles
+description: Send someone a rule, its tests, and your conclusions in one file, so they can check the conclusions themselves.
+---
+
+A bundle is one `.noesis-bundle.json` file. It holds a project, optionally the earlier version you compared it with, and the review you got. The person who receives it runs the same review on their own machine and sees whether they get the same answer.
+
+They need a Noesis build and, for formal results, [Z3](/docs/projects/solver). They do not need your files, your ledger, or a network connection.
+
+## Make one
+
+From the checkout root, compare the two example versions and write the result to a new file:
+
+```sh
+target/release/noesis bundle compare \
+  examples/decision-lab.noesis.json examples/weakened.noesis.json > change.noesis-bundle.json
+```
+
+Add `--preview` to see what the file would contain before you write it. For a project with no earlier version, use `noesis bundle create PROJECT`.
+
+<Callout type="warn" title="A bundle contains everything">
+
+Full sources, descriptions, policies, baselines, cases, evidence, and review decisions travel in the file as plain text. Check it for private data before you share it.
+
+</Callout>
+
+## Check one
+
+```sh
+target/release/noesis bundle verify change.noesis-bundle.json
+```
+
+```text
+Reproduction · reproduced   Policy · failed   Witnesses checked · 5
+Current cases · 0 of 3 failed   Formal analysis · complete
+  "Patch review" · failed
+    Earlier invariant "Impossible count must fail" · "violated"
+    Example · "violation" · {"total":1,"passed":2,"flaky":0,"clean":true}
+```
+
+The output continues with each program. The command exits 1, because the policy failed.
+
+## Read both answers
+
+Verification answers two separate questions.
+
+| Question | Values |
+| --- | --- |
+| **Reproduction.** Is the author's report accurate? | `reproduced`, `inconsistent`, `unresolved`, `incompatible` |
+| **Policy.** Is the rule sound? | `passed`, `failed`, `review`, `empty`, `unresolved`, `incompatible`, `invalid` |
+
+In the example above the report is accurate, and what it accurately says is that the rule lost two protections. `reproduced` alone is not approval.
+
+| Reproduction | What it means | What to do |
+| --- | --- | --- |
+| `reproduced` | Your machine reached the same conclusions | Read the policy result |
+| `inconsistent` | A claim or a digest does not match what was computed | Look at the listed differences. Ask for a new bundle. |
+| `unresolved` | The solver is missing or ran out of time | Install Z3 and verify again |
+| `incompatible` | Another Noesis version or other analysis settings made it | Use the version named in the file |
+
+A missing solver never turns into a pass. A failing case can still disprove a claimed pass without one.
+
+## Try the examples
+
+Four bundles ship in `examples/bundles`. They are also buttons in the Projects view.
+
+| File | In the Projects view | Result | Exit |
+| --- | --- | --- | --- |
+| `patch` | **Impossible count** | Reproduced. A new assumption hides a lost protection. | 1 |
+| `reply` | **Withdrawn reply** | Reproduced. A withdrawn reply is accepted. | 1 |
+| `tightening` | **Tightening** | Reproduced. The rule accepts less, and someone has to decide whether that is intended. | 2 |
+| `inconsistent` | **Inconsistent report** | The file claims a pass. Its digests are correct, and the claim is false. | 5 |
+
+```sh
+target/release/noesis bundle verify examples/bundles/inconsistent.noesis-bundle.json
+```
+
+The output ends with the difference:
+
+```text
+claim.mismatch · "claim.status" · Supplied value differs from local computation
+  Inspect both values and the matching project entry. Recreate the artifact from the intended files.
+  Supplied "passed" · computed "failed"
+```
+
+## In the Projects view
+
+The workbench and the [desktop editor](/docs/editor) open bundles in the same way.
+
+1. Open **Projects**, then choose **Open bundle** or one of the examples.
+2. Read **Supplied by author**. Nothing has been checked yet, and the page says so.
+
+   ![An opened bundle: the author's claim on the right, marked as not verified locally](/projects/bundle-supplied.png)
+
+3. Choose **Verify locally**. Your own result appears beside the author's.
+
+   ![The same bundle after local verification: claims reproduced, policy failed](/projects/bundle-verified.png)
+
+4. Choose **Replay evidence** to run one example under both versions, or **Find a passing alternative** to see the nearest report the rule accepts.
+
+   ![One example replayed under the earlier and the current rule](/projects/bundle-replay.png)
+
+5. Choose **Create editable copy** to work on the rule. The bundle itself never changes, and the copy needs its own review.
+
+**Export independent review** saves your result. Keep the bundle beside it, so the result can be checked again.
+
+To make a bundle here, open a project and choose **Export bundle**. The preview shows what will be included before **Save bundle** writes the file.
+
+![The export preview above an open comparison](/projects/bundle-export.png)
+
+In the desktop editor, bundles you place in the projects folder are listed under **Received bundles**.
+
+## Send a reviewed change
+
+If a change is intended, record that decision in the bundle. Read `comparisonHash` from `noesis review-history --json` and pass it on:
+
+```sh
+noesis="$PWD/target/release/noesis"; work="$(mktemp -d)"
+"$noesis" bundle extract examples/bundles/tightening.noesis-bundle.json --output "$work/files"
+cd "$work/files"
+HASH=$("$noesis" review-history previous.noesis.json project.noesis.json --json | jq -r .comparisonHash)
+"$noesis" bundle compare previous.noesis.json project.noesis.json --acknowledge "$HASH" > approved.noesis-bundle.json
+"$noesis" bundle verify approved.noesis-bundle.json
+```
+
+The last command exits 0. The acknowledgement applies to this exact pair. It cannot excuse a failing case, a broken invariant, or an unresolved check.
+
+## What a bundle does not show
+
+- **Who made it.** Anyone can change a bundle and recompute its digests. Matching hashes show that the file agrees with itself.
+- **That the reports are true.** As everywhere in Noesis, the facts are taken as given.
+- **That the right earlier version was used.** Compare the enclosed project with a copy you trust if that matters.
+
+Opening, verifying, or extracting a bundle never runs a decision, opens a ledger, or creates a receipt.
+
+## What is in the file
+
+| Field | Contents |
+| --- | --- |
+| `version` | `1` |
+| `engine`, `solver` | The Noesis and Z3 versions that made it |
+| `configuration` | The analysis time and memory limits in use |
+| `project`, `previous` | The complete [projects](/docs/projects/format). `previous` is present for a comparison. |
+| `acknowledgement` | The accepted comparison hash, if any |
+| `claim` | The author's full review |
+| `identities` | A digest of each part, used to point at what differs |
+| `contentHash` | A digest over all of the above |
+
+A bundle is limited to 96 MiB, and each project file to 32 MiB. Unknown fields and repeated keys are refused. There are no timestamps or local paths in the file.
+
+The engine version must match exactly. A different Z3 version is accepted, and may find different examples for the same claim.
+
+Next: [Project format](/docs/projects/format). For the commands, see [Bundle](/docs/cli/bundle).

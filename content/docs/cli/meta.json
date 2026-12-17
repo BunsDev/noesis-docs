@@ -3,5 +3,5 @@
   "description": "The native noesis command",
   "root": true,
   "icon": "LuTerminal",
-  "pages": ["---Decide---", "check", "run", "---Inspect---", "inspect", "verify", "---Test rules---", "analyze", "projects", "---Serve---", "studio", "demo", "---Conventions---", "exit-codes"]
+  "pages": ["---Decide---", "check", "run", "---Inspect---", "inspect", "verify", "---Test rules---", "analyze", "projects", "bundle", "---Serve---", "studio", "demo", "---Conventions---", "exit-codes"]
 }

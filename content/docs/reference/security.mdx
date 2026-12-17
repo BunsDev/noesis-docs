@@ -21,6 +21,8 @@ Noesis is a single-user development tool. Its boundary is narrow by design: it e
 | Program text | Parsed by a bounded grammar with fixed size, token, and nesting limits. It is never evaluated as JavaScript or loaded as code. |
 | Report JSON | Must contain exactly `revision` and `facts`, with facts that match the declared inputs by name and type |
 | Policy and project JSON | Closed schemas with fixed limits. Unknown fields and repeated keys are refused. A project cannot contain a grant. |
+| Verification bundles | The same closed schemas, up to 96 MiB. The author's claims are shown as claims until your own machine computes the result. Digests show consistency, not who made the file. |
+| File text in error messages | Control and direction characters are printed as escapes, so a file cannot drive your terminal. |
 | Solver answers | Every example is replayed by the Noesis evaluator before it is shown. A failed replay makes the result `unresolved`. |
 | Model output | Accepted only as a completed response whose JSON has exactly one key, `action`, with the value `assess` or `abstain` |
 
