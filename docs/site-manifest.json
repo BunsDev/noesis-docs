@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "product": "Noesis",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "scope": "Documentation for the Noesis language, native CLI, analysis and project tools, decision runtime, local workbench, desktop editor, Node SDK, and loopback HTTP API.",
   "sourceRepo": "BunsDev/noesis",
   "sections": [

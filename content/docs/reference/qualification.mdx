@@ -3,7 +3,7 @@ title: Qualification
 description: The checks that ship with Noesis, what each one covers, how CI runs them, and what the recorded local evidence does and does not show.
 ---
 
-Noesis is qualified against the 39 behaviors tested by the original 0.1.0 suite, plus tests for everything added since. This page lists the commands, what they exercise, and the evidence recorded for version 0.4. For the current state of any branch, run the checks on that exact revision.
+Noesis is qualified against the 39 behaviors tested by the original 0.1.0 suite, plus tests for everything added since. This page lists the commands, what they exercise, and the evidence recorded for version 0.5. For the current state of any branch, run the checks on that exact revision.
 
 ## Commands
 
@@ -48,6 +48,7 @@ Z3 is optional, so tests that need it are skipped when it is missing, and the Ru
 | `generate` | Generated cases and explanations, each replayed |
 | `project` | Closed formats, hashes, capture, acceptance, limits, and repeated keys |
 | `history_replay`, `historical_domain` | Earlier cases, invariants, and reportable inputs against a later version |
+| `bundles` | Bundle identities, supplied claims against recomputed ones, and limits |
 | `model` | The exact request sent to the local service, and rejection of malformed, oversized, or over-reaching responses |
 
 ### Node integration tests
@@ -59,6 +60,7 @@ Z3 is optional, so tests that need it are skipped when it is missing, and the Ru
 | `sdk.test.ts` | Golden plans, each compiler rejection case, size and declaration limits, closed reports and numeric normalization, real modules and operator precedence, fork isolation, grant gates, idempotency, tampering, append-only triggers, model authority, and the continuity example |
 | `surfaces.test.ts` | The loopback HTTP contract including the origin, session, content-type, and size boundaries, and the native CLI with its exit codes and ledger selection |
 | `analysis.test.ts`, `projects.test.ts`, `historical.test.ts` | The same analysis, project, and history results through the SDK, CLI, and HTTP, with no ledger created |
+| `bundle.test.ts` | Creating, verifying, and extracting bundles in a fresh directory, false and altered claims, the exit codes, a missing solver, and hostile text in errors |
 | `contracts.test.ts` | Live responses from a running server type-checked against the published TypeScript contracts |
 
 ### Browser tests
@@ -70,6 +72,7 @@ Z3 is optional, so tests that need it are skipped when it is missing, and the Ru
 - Analysis: pinning a baseline, comparing, replaying an example, and policy errors, at two widths.
 - Projects: editing, saving, conflicts between tabs, recovery, capture, acceptance, and a file that changed elsewhere.
 - Version history: choosing a snapshot, lost protections, restoring, and acknowledgement.
+- Bundles: supplied and local results, replay, an editable copy, and export.
 - Unresolved history: a pending attempt stays `unknown` and cannot be forked, and a fork of a historical model decision goes back to a rule proposal.
 
 Install the matching browser once:
@@ -114,18 +117,18 @@ CI needs no private archive, model, or hosted service.
 
 ## Recorded local evidence
 
-One local acceptance run of version 0.4. Treat it as evidence about that run on that machine, not as a guarantee about yours.
+One local acceptance run of version 0.5. Treat it as evidence about that run on that machine, not as a guarantee about yours.
 
 - **Environment.** macOS on arm64, Z3 5.5.0.
-- **Verify.** 47 Rust tests, 42 Node tests with none skipped, and 24 browser tests passed, with Biome, rustfmt, Clippy, and strict TypeScript clean.
-- **Solver.** All 44 tests passed, with none ignored. They include the 19 that a plain `cargo test` ignores.
-- **Editor.** 11 host tests and 123 interface checks passed. The desktop window was also used by hand: opening, testing, comparing, restoring, saving, and reopening projects.
+- **Verify.** 52 Rust tests, 47 Node tests with none skipped, and 33 browser tests passed, with Biome, rustfmt, Clippy, and strict TypeScript clean.
+- **Solver.** All 52 tests passed, with none ignored. They include the 23 that a plain `cargo test` ignores.
+- **Editor.** 12 host tests and 129 interface checks passed. The desktop window was also used by hand: opening bundles, verifying, replaying, exporting a review, and creating an editable copy.
 - **Reference.** The original suite passed 39 of 39.
 - **Differential.** Archived records, a pending reservation, ordered history, full plans, unchanged IDs, and exact emitted module bytes matched. Each implementation verified the other's records.
 
 ### Benchmark, one local measurement
 
-These numbers were measured on 0.2 and were not repeated for 0.4. `npm run benchmark` reported these medians, in milliseconds per operation over 21 alternating batches using the patch example. The machine was shared and under fluctuating load.
+These numbers were measured on 0.2 and were not repeated for later versions. `npm run benchmark` reported these medians, in milliseconds per operation over 21 alternating batches using the patch example. The machine was shared and under fluctuating load.
 
 | Operation | 0.1.0 wall | 0.2 wall | 0.1.0 CPU | 0.2 CPU |
 | --- | ---: | ---: | ---: | ---: |

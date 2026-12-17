@@ -5,9 +5,9 @@ description: A desktop window for writing a program, supplying a report, decidin
 
 import { HubCards } from '@/components/hub-cards';
 
-The Noesis Editor is a desktop application for trying the language on your own machine. It edits programs and reports, previews the decision as you type, records it when you choose, and shows the saved record with its trace. It also opens [projects](/docs/projects), where rules are tested and compared without recording anything. Every result on screen comes from the same Rust core as the [CLI](/docs/cli) and the [workbench](/docs/workbench).
+Noesis Review is the desktop editor, an application for trying the language on your own machine. It edits programs and reports, previews the decision as you type, records it when you choose, and shows the saved record with its trace. It also opens [projects](/docs/projects), where rules are tested and compared without recording anything, and checks [bundles](/docs/projects/bundles) you receive. Every result on screen comes from the same Rust core as the [CLI](/docs/cli) and the [workbench](/docs/workbench).
 
-![Editor: files in the sidebar, a program in the editor, a saved decision below it, and the decision path on the right](/editor/window.png)
+![Editor: files in the sidebar, a program in the editor, the decision preview below it, and the decision path on the right](/editor/window.png)
 
 The editor is a preview. Since 0.3 it shares the Noesis version number. It is built from source and is not signed for distribution.
 
@@ -28,8 +28,14 @@ npm run editor
 The first build compiles the desktop toolchain and takes a few minutes. When the window opens, the terminal prints one line that confirms the interface reached the host and names the ledger in use:
 
 ```text
-Noesis Editor  interface connected  ledger /Users/you/Library/Application Support/dev.opencoven.noesis.editor/ledger.sqlite
+Noesis Editor  interface connected  ledger /Users/you/Library/Application Support/dev.opencoven.noesis.review/ledger.sqlite
 ```
+
+<Callout type="info" title="Coming from 0.4 or earlier">
+
+The application was called Noesis Editor. It now has a new identifier, so it opens with an empty ledger and no drafts. Nothing was deleted. See [how to reach your earlier decisions](/docs/reference/upgrading#the-editors-new-identifier).
+
+</Callout>
 
 ### Build a local application
 
@@ -39,7 +45,7 @@ On macOS, this makes an optimized application that starts without a terminal. It
 sh scripts/build-editor-macos.sh
 ```
 
-The script prints the path of `Noesis Editor.app`. The build is signed only for your own machine. It uses the same ledger and drafts as `npm run editor`.
+The script prints the path of `Noesis Review.app`. The build is signed only for your own machine. It uses the same ledger and drafts as `npm run editor`.
 
 ## Editor, workbench, or CLI
 

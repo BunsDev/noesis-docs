@@ -36,6 +36,7 @@ Noesis Editor  interface connected  ledger <path>
 
 | Symptom | Cause and fix |
 | --- | --- |
+| Decisions and drafts from 0.4 are missing | The application has a new identifier and its own storage. See [The editor's new identifier](/docs/reference/upgrading#the-editors-new-identifier). |
 | A decision made with the CLI is not listed | The editor uses its own ledger unless [`NOESIS_DB`](/docs/editor/boundary#where-things-are-kept) is set. |
 | Run history reads **could not be read** | The ledger did not answer, or a row failed its integrity check. Nothing is listed until it can be read. Check it with `noesis history --db <path>`. See [Ledger](/docs/runtime/ledger#reads-check-integrity). |
 | An older decision is not listed | Run history shows the 50 newest. Use [`noesis show`](/docs/cli/inspect) with the ID. |

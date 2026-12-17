@@ -29,6 +29,10 @@ An earlier source pinned beside a program, used to show what an edit accepts or 
 
 A named boolean expression over inputs and earlier beliefs, declared with `belief`. Beliefs are computed by the host for every plan, whether or not an assessment is granted. They are declared expressions, not observations of a model's internals. See [Programs](/docs/language/programs).
 
+## Bundle
+
+One file with a project, optionally its earlier version, and the author's review, made so that someone else can compute the review again. See [Verification bundles](/docs/projects/bundles).
+
 ## Change hash
 
 A digest of one program in a project: its name, source, baseline, policy, and cases. Capturing a case or accepting a change needs the current one. See [Project format](/docs/projects/format#hashes).

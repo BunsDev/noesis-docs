@@ -9,14 +9,14 @@ The editor is a single-user local tool. Its window is given one way to ask for w
 
 | Capability | Granted | Detail |
 | --- | --- | --- |
-| Call the host | One command | `noesis` with one of 25 [operations](/docs/editor/architecture#host-operations). An unknown operation is refused. |
+| Call the host | One command | `noesis` with one of 30 [operations](/docs/editor/architecture#host-operations). An unknown operation is refused. |
 | Window permissions | One | `core:window:allow-start-dragging`, so the title bar the interface draws can move the window |
 | Plugins | None | No filesystem, dialog, shell, opener, or clipboard plugin is installed |
 | Network | None | The content security policy limits connections to the window's own IPC |
 | Scripts, styles, fonts, images | The bundle only | No inline scripts or styles, no evaluation, no frames, no form posts |
 | Read files | Only ones you pick | **Import a file** and **Verify a record file** use the WebView's own file chooser |
 | Write files | Two folders | `export` writes into the downloads folder. `projectSave` writes `.noesis.json` files into the projects folder. |
-| Read project files | One folder | Plain file names ending in `.noesis.json` in the projects folder. Links are refused. |
+| Read project files | One folder | Plain file names ending in `.noesis.json` or `.noesis-bundle.json` in the projects folder. Links are refused. |
 | Start a program | One | Formal analysis starts the [`z3`](/docs/projects/solver) on the host's `PATH` |
 
 ## Exports
@@ -45,7 +45,7 @@ Checks run as WebAssembly with no imports and a fuel limit, exactly as they do u
 
 | What | Where | Notes |
 | --- | --- | --- |
-| Decisions | `ledger.sqlite` in the application data directory. On macOS: `~/Library/Application Support/dev.opencoven.noesis.editor/` | Plaintext and append-only. The same format as the CLI and the workbench. |
+| Decisions | `ledger.sqlite` in the application data directory. On macOS: `~/Library/Application Support/dev.opencoven.noesis.review/` | Plaintext and append-only. The same format as the CLI and the workbench. |
 | Files you edit | The window's local storage | Not on disk until exported. Up to 40 files. |
 | Settings | The window's local storage | Type size, sidebar width, sidebar open or collapsed |
 | Projects | `~/Noesis Projects` | Plaintext `.noesis.json` files. Set `NOESIS_PROJECTS` to use another folder. |

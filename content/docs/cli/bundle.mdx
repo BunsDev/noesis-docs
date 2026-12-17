@@ -1,0 +1,68 @@
+---
+title: Bundle
+description: The commands that create, inspect, verify, and extract verification bundles.
+---
+
+A [verification bundle](/docs/projects/bundles) is one file with a project and the author's review of it. These commands read and write bundles. They never open a ledger.
+
+| Command | Use it for | Needs Z3 |
+| --- | --- | --- |
+| `bundle create PROJECT` | Print a bundle for one project | For formal results |
+| `bundle compare EARLIER CURRENT [--acknowledge HASH]` | Print a bundle for a comparison with an earlier version | For formal results |
+| `bundle inspect BUNDLE` | List the contents and check the digests | No |
+| `bundle verify BUNDLE` | Compute the review again and compare it with the author's | For formal results |
+| `bundle review BUNDLE` | The same as `verify` | For formal results |
+| `bundle extract BUNDLE --output NEW_DIRECTORY` | Write the enclosed projects as files | No |
+
+`create` and `compare` print JSON. Redirect it to a new file. Add `--preview` for a summary instead. `inspect` and `verify` print text unless you add `--json`.
+
+## Create and verify
+
+```sh
+target/release/noesis bundle create examples/decision-lab.noesis.json > lab.noesis-bundle.json
+target/release/noesis bundle verify lab.noesis-bundle.json
+```
+
+```text
+Reproduction · reproduced   Policy · passed   Witnesses checked · 0
+Current cases · 0 of 4 failed   Formal analysis · complete
+  "Patch review" · passed
+  "Reply continuity" · passed
+```
+
+## Extract
+
+```sh
+target/release/noesis bundle extract lab.noesis-bundle.json --output lab-files
+```
+
+This creates the directory and writes `project.noesis.json` into it, with `previous.noesis.json` beside it for a comparison. An existing directory is refused, and so is a bundle whose digests do not match. Extraction does not verify the author's claims.
+
+## Exit codes
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Reproduced, and the policy passed. Also a successful create, preview, inspect, or extract. |
+| 1 | Reproduced, and the policy failed |
+| 2 | Reproduced, and a change still needs a decision or the project has no cases |
+| 3 | Unresolved: Z3 is missing or ran out of time |
+| 4 | Incompatible bundle format, engine, or policy |
+| 5 | Inconsistent: a claim or a digest does not match |
+| 64 | Invalid bundle, project, or arguments |
+| 74 | A file could not be read or written |
+
+A pipeline that accepts bundles should continue only on 0.
+
+## Errors
+
+Errors go to standard error as one line with a code:
+
+```text
+bundle.io · No such file or directory (os error 2)
+```
+
+The codes are `bundle.invalid`, `bundle.incompatible`, and `bundle.io`. With `--json` the line is an object with `code` and `message`. A control character quoted from a received file is shown as an escape such as `\u{1b}`.
+
+Run, analysis, and project flags such as `--allow-assess`, `--db`, and `--program` are refused.
+
+Next: [Studio](/docs/cli/studio).

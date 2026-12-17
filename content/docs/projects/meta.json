@@ -3,5 +3,5 @@
   "description": "Test and compare rules before you rely on them",
   "root": true,
   "icon": "LuGitCompare",
-  "pages": ["---Start---", "first-project", "workspace", "---Check a rule---", "analysis", "policies", "discover", "history", "---Reference---", "format", "solver"]
+  "pages": ["---Start---", "first-project", "workspace", "---Check a rule---", "analysis", "policies", "discover", "history", "---Share---", "bundles", "---Reference---", "format", "solver"]
 }
