@@ -12,6 +12,7 @@ Noesis is a single-user development tool. Its boundary is narrow by design: it e
 | The host process | The `noesis` binary, or the Node process that loads the SDK, decides grants, evaluates rules, and runs the worker in-process |
 | The local user | Anyone who can run commands as you can grant assessments, read every record, and reach the workbench |
 | The database file | Records are plaintext, and a writer with file access can replace rows and recompute hashes |
+| The reference store | `~/.noesis/references/references.sqlite3`, or the directory in `NOESIS_REFERENCE_HOME`. It holds the projects you approved in plaintext and is created readable only by you. Anyone who can replace it can replace your references, so keep the digests of important ones separately. |
 | The code that calls the SDK | The SDK is in-process and assumes a trusted caller. `begin` and `finish` are low-level host operations. |
 
 ## What is untrusted input
@@ -22,7 +23,8 @@ Noesis is a single-user development tool. Its boundary is narrow by design: it e
 | Report JSON | Must contain exactly `revision` and `facts`, with facts that match the declared inputs by name and type |
 | Policy and project JSON | Closed schemas with fixed limits. Unknown fields and repeated keys are refused. A project cannot contain a grant. |
 | Verification bundles | The same closed schemas, up to 96 MiB. The author's claims are shown as claims until your own machine computes the result. Digests show consistency, not who made the file. |
-| File text in error messages | Control and direction characters are printed as escapes, so a file cannot drive your terminal. |
+| References | A reference is used only with the digest you supply, and a stored one is checked against its digest each time it is read. Names and reasons must be printable: control, zero-width, direction, and line separator characters are refused. Accepting or verifying a reference never grants an assessment, opens a ledger, or writes a receipt. |
+| File text in error messages and output | Control and direction characters are printed as escapes, so a file cannot drive your terminal. The `reference` commands escape them in their normal output too, including text read from the store. |
 | Solver answers | Every example is replayed by the Noesis evaluator before it is shown. A failed replay makes the result `unresolved`. |
 | Model output | Accepted only as a completed response whose JSON has exactly one key, `action`, with the value `assess` or `abstain` |
 

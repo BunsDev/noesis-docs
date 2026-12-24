@@ -3,7 +3,7 @@ title: Upgrading
 description: Move between versions, bring a 0.1.0 ledger forward on a copy, and know what changed around the unchanged record format.
 ---
 
-## From 0.2, 0.3, or 0.4
+## From 0.2, 0.3, 0.4, or 0.5
 
 Pull the new version and [rebuild](/docs/guide/install#update-or-rebuild). Nothing needs migrating. Programs, reports, records, and ledgers are unchanged, and records written by 0.1 and 0.2 still verify.
 
@@ -12,10 +12,11 @@ Pull the new version and [rebuild](/docs/guide/install#update-or-rebuild). Nothi
 | 0.3 | [Analysis and projects](/docs/projects): policies, regression tests, change review, and discovery. The editor now shares the Noesis version number, and keeps its ledger and drafts from 0.0.1. |
 | 0.4 | [Version history](/docs/projects/history): replay an earlier project against the current one |
 | 0.5 | [Verification bundles](/docs/projects/bundles): send a review that someone else can check. The desktop editor is renamed. |
+| 0.6 | [References](/docs/projects/references): keep the policy you approved and check a received change against it. References are kept in a new local store, `~/.noesis/references`. |
 
 The formal commands need [Z3](/docs/projects/solver). Everything from 0.2 works without it.
 
-A bundle can be verified only by the version that made it. After an upgrade, make a new bundle from the project files.
+Version 0.6 verifies bundles made by 0.5 or 0.6. Older bundles are reported as incompatible. Make a new bundle from the project files.
 
 ### The editor's new identifier
 

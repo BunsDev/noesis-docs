@@ -24,7 +24,12 @@ The pages in this section write runnable commands as `target/release/noesis` and
 `noesis`, `noesis help`, `noesis --help`, and `noesis -h` all print the same text and exit 0:
 
 ```text
-Noesis 0.5 · local decision workbench
+Noesis 0.6 · local decision workbench
+  noesis reference inspect PROJECT
+  noesis reference accept PROJECT NAME DIGEST PRIOR_ID_OR_ZERO REASON
+  noesis reference list
+  noesis reference export ID DIGEST
+  noesis reference verify PROJECT|@ID DIGEST BUNDLE [--acknowledge HASH] [--json]
   noesis bundle create PROJECT [--preview]
   noesis bundle compare EARLIER CURRENT [--acknowledge HASH] [--preview]
   noesis bundle inspect|verify|review BUNDLE [--json]
@@ -72,6 +77,7 @@ There is no per-command help. An unknown command, or a known command with the wr
 | [`noesis analyze PROGRAM.noe`](/docs/cli/analyze) | Compare two programs and check invariants. | Not opened |
 | [`noesis test`, `review`, and other project commands](/docs/cli/projects) | Test, review, extend, and compare project files. | Not opened |
 | [`noesis bundle`](/docs/cli/bundle) | Create, inspect, verify, and extract verification bundles. | Not opened |
+| [`noesis reference`](/docs/cli/reference) | Pin a policy you approved and check a received bundle against it. | Not opened. Uses the reference store. |
 | [`noesis studio`](/docs/cli/studio) | Serve the workbench on loopback. | Read and written |
 | [`noesis demo`](/docs/cli/demo) | Record a pass, a failed fork, and a denial from the patch example. | Written |
 

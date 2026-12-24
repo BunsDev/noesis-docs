@@ -1,0 +1,108 @@
+---
+title: Reference
+description: The commands that pin a policy you approved and check a received bundle against it.
+---
+
+A [reference](/docs/projects/references) is a complete project you approved, kept in a local store under a name you choose. These commands accept, list, and export references, and verify a received bundle against one. They never open a ledger, grant an assessment, or write a receipt.
+
+| Command | Use it for | Needs Z3 |
+| --- | --- | --- |
+| `reference inspect PROJECT` | Validate a project file and print it with its digest | No |
+| `reference accept PROJECT NAME DIGEST PRIOR REASON` | Store a project as a new decision under a name | No |
+| `reference list` | Print every decision, newest first | No |
+| `reference export ID DIGEST` | Print the project stored for one decision | No |
+| `reference verify PROJECT\|@ID DIGEST BUNDLE [--acknowledge HASH]` | Check a bundle against your reference | For formal results |
+
+`verify` prints text unless you add `--json`. The other commands print JSON.
+
+## Pin a reference
+
+```sh
+export NOESIS_REFERENCE_HOME="$(mktemp -d)"
+hash=0ff86e15a7959c9feac1c715a70c9b4d178f3a0247161dbc2e500dff678d094a
+target/release/noesis reference inspect examples/decision-lab.noesis.json
+target/release/noesis reference accept examples/decision-lab.noesis.json Release "$hash" 0 "Original count and reply policy"
+```
+
+```json
+{
+  "id": 1,
+  "name": "Release",
+  "hash": "0ff86e15a7959c9feac1c715a70c9b4d178f3a0247161dbc2e500dff678d094a",
+  "prior": 0,
+  "reason": "Original count and reply policy"
+}
+```
+
+`inspect` prints `projectHash` and the validated `project`. `accept` stores the project only when `DIGEST` is that hash, so you accept exactly what you inspected. The hash above belongs to the example file in a 0.6 checkout.
+
+`PRIOR` is `0` for a new name. To replace a reference, pass the ID of the latest decision for that name, with a new reason. If anyone else replaced it in the meantime, the command refuses with `Reference changed. Inspect the current revision before replacing it.` and exits 64. Earlier decisions stay in the store.
+
+A name or reason is 1 to 256 bytes of printable text without leading or trailing spaces. Control, zero-width, direction, and line separator characters are refused.
+
+## List and export
+
+```sh
+target/release/noesis reference list
+target/release/noesis reference export 1 "$hash" > approved.noesis.json
+```
+
+`list` adds the UTC creation time to each decision. `export` checks that decision `1` still holds the project with that digest and prints it as an ordinary project file. A different digest is refused with `Reference selection changed`.
+
+## Verify a bundle
+
+```sh
+target/release/noesis reference verify @1 "$hash" examples/references/sender.noesis-bundle.json
+```
+
+```text
+Reference 0ff86e15a7959c9feac1c715a70c9b4d178f3a0247161dbc2e500dff678d094a · failed
+Sender · reproduced · policy passed
+Reference → sender baseline
+Historical review · failed   Current project · passed
+…
+Reference → candidate
+Historical review · failed   Current project · passed
+…
+Patch review · matched · failed
+  Case Impossible count · removed · failed → passed · failed
+…
+Reply continuity · matched · failed
+  Case Withdrawn reply · removed · failed → passed · failed
+```
+
+`@1` reads decision 1 from the store. A file path reads a reference you exported or obtained elsewhere. Either way the digest must match the reference, so a changed file is refused.
+
+The sender's own claims reproduce, and their policy passes. Against your reference, both earlier rejection cases are gone, so the review fails. The output has three parts:
+
+| Part | What it compares |
+| --- | --- |
+| `Sender` | The bundle verified on its own, as [`bundle verify`](/docs/cli/bundle) would |
+| `Reference → sender baseline` | Your reference against the earlier version the sender started from. Omitted when the sender supplied none, and reported as identical when they started at your reference. |
+| `Reference → candidate` | Your reference against the project in the bundle. This decides the result. |
+
+When the candidate passes your cases but changes your reference, the result is `review` and the report has a `reviewHash`. Inspect the change, then repeat the command with `--acknowledge HASH` to accept it. The hash covers your reference, the candidate, the exact bundle, the engine, the solver version, and the analysis settings, so any change asks again. The sender's own acknowledgement never counts as yours.
+
+## Exit codes
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | `verify`: the sender's claims reproduced and the candidate passed your reference. Also a successful inspect, accept, list, or export. |
+| 1 | The candidate failed an obligation in your reference |
+| 2 | A change still needs your decision, or there were no cases |
+| 3 | Unresolved: Z3 is missing or ran out of time |
+| 4 | Incompatible bundle format, engine, or policy |
+| 5 | Inconsistent: a claim or a digest in the bundle does not match |
+| 64 | Invalid arguments or files, a digest that does not match, a stale replacement or acknowledgement, or a storage error |
+
+Without Z3, `verify` reports `unresolved` and exits 3. It never reports a pass.
+
+## Where references are kept
+
+The store is `~/.noesis/references/references.sqlite3`. Set `NOESIS_REFERENCE_HOME` to an absolute directory to use another one, for example one per profile or a temporary one for tests. The directory is created readable only by you, and so is the store file. `list` and `export` never create a store.
+
+Output from every reference command escapes control and direction characters, whether they come from a project file or from a store edited by another program. The JSON stays equivalent.
+
+Run, analysis, and project flags such as `--allow-assess`, `--db`, `--port`, and `--program` are refused. `--acknowledge` is accepted only by `verify`.
+
+Next: [Studio](/docs/cli/studio).

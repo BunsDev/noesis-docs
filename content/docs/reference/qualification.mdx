@@ -3,7 +3,7 @@ title: Qualification
 description: The checks that ship with Noesis, what each one covers, how CI runs them, and what the recorded local evidence does and does not show.
 ---
 
-Noesis is qualified against the 39 behaviors tested by the original 0.1.0 suite, plus tests for everything added since. This page lists the commands, what they exercise, and the evidence recorded for version 0.5. For the current state of any branch, run the checks on that exact revision.
+Noesis is qualified against the 39 behaviors tested by the original 0.1.0 suite, plus tests for everything added since. This page lists the commands, what they exercise, and the evidence recorded for version 0.6. For the current state of any branch, run the checks on that exact revision.
 
 ## Commands
 
@@ -49,6 +49,7 @@ Z3 is optional, so tests that need it are skipped when it is missing, and the Ru
 | `project` | Closed formats, hashes, capture, acceptance, limits, and repeated keys |
 | `history_replay`, `historical_domain` | Earlier cases, invariants, and reportable inputs against a later version |
 | `bundles` | Bundle identities, supplied claims against recomputed ones, and limits |
+| `reference` | Altered references and bundles, cancellation, and names and reasons with invisible or direction characters |
 | `model` | The exact request sent to the local service, and rejection of malformed, oversized, or over-reaching responses |
 
 ### Node integration tests
@@ -61,6 +62,7 @@ Z3 is optional, so tests that need it are skipped when it is missing, and the Ru
 | `surfaces.test.ts` | The loopback HTTP contract including the origin, session, content-type, and size boundaries, and the native CLI with its exit codes and ledger selection |
 | `analysis.test.ts`, `projects.test.ts`, `historical.test.ts` | The same analysis, project, and history results through the SDK, CLI, and HTTP, with no ledger created |
 | `bundle.test.ts` | Creating, verifying, and extracting bundles in a fresh directory, false and altered claims, the exit codes, a missing solver, and hostile text in errors |
+| `references.test.ts` | A sender's pass that hides deleted cases, concurrent replacement, reviewer acknowledgement, strict import, escaped output from files and the store, and an owner-only store |
 | `contracts.test.ts` | Live responses from a running server type-checked against the published TypeScript contracts |
 
 ### Browser tests
@@ -73,6 +75,7 @@ Z3 is optional, so tests that need it are skipped when it is missing, and the Ru
 - Projects: editing, saving, conflicts between tabs, recovery, capture, acceptance, and a file that changed elsewhere.
 - Version history: choosing a snapshot, lost protections, restoring, and acknowledgement.
 - Bundles: supplied and local results, replay, an editable copy, and export.
+- References: pinning, verifying a received bundle, repairing both lost protections, and the same result after a server restart.
 - Unresolved history: a pending attempt stays `unknown` and cannot be forked, and a fork of a historical model decision goes back to a rule proposal.
 
 Install the matching browser once:
@@ -117,14 +120,15 @@ CI needs no private archive, model, or hosted service.
 
 ## Recorded local evidence
 
-One local acceptance run of version 0.5. Treat it as evidence about that run on that machine, not as a guarantee about yours.
+One local acceptance run of version 0.6 on the release candidate. Treat it as evidence about that run on that machine, not as a guarantee about yours.
 
-- **Environment.** macOS on arm64, Z3 5.5.0.
-- **Verify.** 52 Rust tests, 47 Node tests with none skipped, and 33 browser tests passed, with Biome, rustfmt, Clippy, and strict TypeScript clean.
-- **Solver.** All 52 tests passed, with none ignored. They include the 23 that a plain `cargo test` ignores.
-- **Editor.** 12 host tests and 129 interface checks passed. The desktop window was also used by hand: opening bundles, verifying, replaying, exporting a review, and creating an editable copy.
+- **Environment.** macOS on arm64, Node 24.22.0, Z3 5.5.0, with `NOESIS_REQUIRE_Z3=1`.
+- **Verify.** 56 Rust tests, 54 Node tests with none skipped, and 34 browser tests passed, with Biome, rustfmt, Clippy, and strict TypeScript clean.
+- **Solver.** All 52 tests passed, with none ignored.
+- **Editor.** 12 host tests and 129 interface checks passed.
 - **Reference.** The original suite passed 39 of 39.
-- **Differential.** Archived records, a pending reservation, ordered history, full plans, unchanged IDs, and exact emitted module bytes matched. Each implementation verified the other's records.
+- **Differential.** Archived records, a pending reservation, 120 generated runs, 12 diagnostics, exact modules, and bidirectional verification matched.
+- **By hand.** The terminal walkthrough in [References](/docs/projects/references) ran as written, with no ledger created. Without Z3, `reference verify` reported `unresolved` and exited 3. Twelve concurrent replacements of one reference produced one decision and eleven refusals. In the workbench, the reference steps ran in Chromium, including import, replacement, and a replacement made elsewhere in the meantime. The desktop application was built and started on scratch data under a separate identifier. Its window was not driven by hand for this release.
 
 ### Benchmark, one local measurement
 

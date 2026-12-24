@@ -19,6 +19,7 @@ Everything here is **hypothetical**. These tools evaluate rules. They never gran
 | Which cases am I missing? Why does this report fail? | [Discovery](/docs/projects/discover) | Yes |
 | Did this version lose a protection the last one had? | [Version history](/docs/projects/history) | Yes |
 | Is the conclusion someone sent me correct? | [Verification bundles](/docs/projects/bundles) | Yes |
+| Does their change still meet the policy I approved? | [References](/docs/projects/references) | Yes |
 
 Formal questions use a local copy of [Z3](/docs/projects/solver). Without it those commands report `unresolved` and exit 3. They never report success.
 
@@ -32,7 +33,8 @@ Formal questions use a local copy of [Z3](/docs/projects/solver). Without it tho
         ├─ generate   suggest missing cases               solver
         ├─ explain    nearest passing report              solver
         ├─ history    compare with an earlier file        solver
-        └─ bundle     send it with your conclusions       solver
+        ├─ bundle     send it with your conclusions       solver
+        └─ reference  check a bundle against your copy    solver
 ```
 
 A [project](/docs/projects/format) is one portable `.noesis.json` file. The [CLI](/docs/cli/projects), the [SDK](/docs/sdk/projects), the [workbench, and the desktop editor](/docs/projects/workspace) all read the same file and give the same answers.

@@ -1,0 +1,127 @@
+---
+title: References
+description: Keep a copy of the policy you approved, and check a received change against it rather than against the sender's starting point.
+---
+
+A [verification bundle](/docs/projects/bundles) shows that the sender's conclusion is correct for the project they started from. It cannot show that they started from the policy you approved. A sender can delete two safeguards, report a pass, and be accurate about it.
+
+A **reference** closes that gap. You keep a complete copy of the project you approved, under a name and a reason. When a bundle arrives, Noesis compares its candidate with your copy, and separately shows how the sender's starting point differs from it.
+
+References need Noesis 0.6. Like the rest of this section, they evaluate rules only. Accepting or verifying a reference never grants an assessment, opens a ledger, or writes a receipt.
+
+## The example
+
+The repository ships the files for one complete review:
+
+| File | What it is |
+| --- | --- |
+| `examples/decision-lab.noesis.json` | The project you approved: two programs and four cases, including two rejection cases |
+| `examples/references/B.noesis.json` | A weaker version without those rejection cases |
+| `examples/references/C.noesis.json` | B with only its description changed |
+| `examples/references/sender.noesis-bundle.json` | The sender's comparison of C against B. It reproduces and its policy passes. |
+| `examples/references/repaired.noesis.json` | The candidate after both protections are restored, with two new regressions |
+
+In the sender's version, the patch rule accepts two passes out of one test and then excludes that count by assumption. The reply rule accepts a withdrawn reply and drops the earlier invariant. Neither change is visible in the sender's bundle, because their starting point already lacked both cases.
+
+## Try it in the terminal
+
+Build with `npm run build`, install [Z3](/docs/projects/solver), and run from the repository root:
+
+```sh
+export NOESIS_REFERENCE_HOME="$(mktemp -d)"
+tool=target/release/noesis
+a=examples/decision-lab.noesis.json
+b=examples/references/sender.noesis-bundle.json
+hash=0ff86e15a7959c9feac1c715a70c9b4d178f3a0247161dbc2e500dff678d094a
+"$tool" reference inspect "$a"
+"$tool" reference accept "$a" Release "$hash" 0 "Original count and reply policy"
+"$tool" reference list
+"$tool" bundle verify "$b" --json
+"$tool" reference verify @1 "$hash" "$b" --json > "$NOESIS_REFERENCE_HOME/review.json"
+test "$?" = 1
+"$tool" reference export 1 "$hash" > "$NOESIS_REFERENCE_HOME/approved.json"
+"$tool" reference verify "$NOESIS_REFERENCE_HOME/approved.json" "$hash" "$b"
+```
+
+`bundle verify` exits 0: the sender's claims are true. Both reference checks exit 1: against your reference, the impossible count and the withdrawn reply are accepted again. The digest above belongs to the example file. For a real decision, get the digest from the reviewer, not from the sender.
+
+Then make a bundle of the repaired project and check it:
+
+```sh
+"$tool" bundle create examples/references/repaired.noesis.json > "$NOESIS_REFERENCE_HOME/repaired.noesis-bundle.json"
+"$tool" reference verify @1 "$hash" "$NOESIS_REFERENCE_HOME/repaired.noesis-bundle.json"
+```
+
+```text
+Reference 0ff86e15a7959c9feac1c715a70c9b4d178f3a0247161dbc2e500dff678d094a · passed
+Sender · reproduced · policy passed
+Sender supplied no earlier snapshot
+Reference → candidate
+Historical review · passed   Current project · passed
+```
+
+The command reference is [Reference](/docs/cli/reference).
+
+## Try it in Projects
+
+The workbench and the desktop editor offer the same steps.
+
+1. Choose **Open example** to load Decision lab. Choose **Pin reference**, give it a name and a reason, and check the digest. Choose **Accept reference**. Pin only requirements you want to protect.
+   ![Pin reference above Decision lab, with a name, a reason, and the digest](/projects/reference-pin.png)
+
+2. Return to **Library** and choose **Open bundle**. Select the sender's bundle. **Verify locally** reproduces the sender's pass. Choose **Choose reference**, select your revision, and choose **Verify against reference**.
+3. Read the result. It shows the sender's claims, how their starting point differs from your reference, and the candidate against your reference, with the original assertions, actual values, and line numbers. Choose **Export reference review** to keep it.
+4. Choose **Repair against reference**. In History, save the earlier invariant witness as a regression with a new name and **Expect failed**. The current suite fails. Choose **Restore program** and confirm. Repeat for Reply continuity. Save the project, export a bundle, and verify it against your reference again.
+5. **Library → My references** lists each decision with its reason, revision, digest, and the revision it replaced. Export a reference as an ordinary project. On another machine, use **Import JSON**, compare the digest with one you obtained independently, and accept it.
+
+![The sender's bundle reproduces and its policy passes, while the review against your reference fails](/projects/reference-failed.png)
+
+Reusing a name offers **Replace reference**. The earlier revision stays available. If the reference was replaced elsewhere in the meantime, you are asked to inspect it again.
+
+## Read the result
+
+| Status | Exit | Meaning |
+| --- | --- | --- |
+| `passed` | 0 | The sender's claims reproduced and the candidate meets your reference, including any change you acknowledged |
+| `failed` | 1 | The candidate breaks an obligation in your reference |
+| `review` or `empty` | 2 | A change needs your decision, or there are no cases |
+| `unresolved` | 3 | Z3 is missing or ran out of time |
+| `incompatible` | 4 | The bundle, engine, or policy cannot be compared |
+| `inconsistent` | 5 | The sender's claims do not match their own files |
+
+Check the top-level `status`. The sender's `policy` can differ from it. A sender can report a pass truthfully while your reference fails, and a failing starting point can be repaired by the candidate. If your process also needs the sender's policy to pass, check both.
+
+A change that keeps every case passing but alters your reference returns `review` with a `reviewHash`. Inspect it and acknowledge that hash only for a change you intend. The hash covers your reference, the candidate, the exact bundle, the engine, the solver version, and the analysis settings. An acknowledgement in the sender's bundle never counts as yours, and a later review never reuses yours.
+
+## In code
+
+The [SDK](/docs/sdk/projects#check-a-bundle-against-a-reference) and the [local API](/docs/api/projects) have the same operations: `referenceInspect`, `referenceAccept`, `referenceList`, `referenceExport`, and `referenceVerify`.
+
+```js
+import { readFileSync } from "node:fs"
+import { referenceInspect, referenceVerify } from "noesis-local"
+
+const { project, projectHash } = referenceInspect(readFileSync("examples/decision-lab.noesis.json", "utf8"))
+const result = referenceVerify({
+  reference: project,
+  expected: projectHash,
+  bundle: readFileSync("examples/references/sender.noesis-bundle.json", "utf8"),
+})
+console.log(result.status, result.sender.status, result.sender.policy, result.baseline?.status)
+```
+
+```text
+failed reproduced passed failed
+```
+
+In real use, compare `projectHash` with the digest you obtained independently before you rely on it.
+
+## What a reference does not show
+
+A matching digest says which snapshot you selected. It does not show who wrote it, that its facts are true, that its history is complete, or when it was made. Anyone who can replace your whole store can replace your references. Keep the digest for consequential reviews somewhere separate, and export important references as backups.
+
+The store holds facts and source in plaintext. It is `~/.noesis/references/references.sqlite3`, or `references.sqlite3` in `NOESIS_REFERENCE_HOME`, and is created readable only by you. Keep it on a local disk. The workbench uses the store of the `noesis studio` process that serves it.
+
+A reference file is limited to 32 MiB, and the [project limits](/docs/projects/format) apply.
+
+Next: [Project format](/docs/projects/format).
