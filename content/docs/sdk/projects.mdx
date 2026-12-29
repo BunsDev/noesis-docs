@@ -1,9 +1,9 @@
 ---
 title: Analysis and projects
-description: The SDK functions and types for analysis, project files, discovery, version history, and bundles.
+description: The SDK functions and types for analysis, project files, discovery, version history, bundles, and references.
 ---
 
-These functions evaluate rules and project files. None of them takes a `Ledger`, grants an assessment, or writes a file. Functions that change a project return a new object, and your code decides where to save it.
+These functions evaluate rules and project files. None of them takes a `Ledger` or grants an assessment. Only `referenceAccept` writes anything: one decision in the [reference store](/docs/projects/references#what-a-reference-does-not-show). Functions that change a project return a new object, and your code decides where to save it.
 
 Each call is synchronous. A formal question can take a few seconds, so keep it off a thread that has to stay responsive. Without [Z3](/docs/projects/solver), the functions marked Yes return `unresolved`. They do not throw.
 
@@ -26,8 +26,13 @@ Each call is synchronous. A formal question can take a few seconds, so keep it o
 | `bundleVerify({ bundle })` | `BundleVerification` | For formal results |
 | `bundleExtract({ bundle })` | `{ project, previous? }` | No |
 | `bundleExample({ name })` | `VerificationBundle` | No |
+| `referenceInspect(text)` | `{ projectHash, project }` | No |
+| `referenceAccept({ project, expected, name, prior, reason })` | `ReferenceDecision` | No |
+| `referenceList()` | `ReferenceDecision` with `created`, newest first | No |
+| `referenceExport({ id, expected })` | `Project` | No |
+| `referenceVerify({ reference, expected, bundle, acknowledgement? })` | `ReferenceReport` | For formal results |
 
-Malformed input throws a [`Diagnostic`](/docs/sdk/types#diagnostic). So does a hash that no longer matches. A failed test or a violated invariant is a result, not an exception.
+Malformed input throws a [`Diagnostic`](/docs/sdk/types#diagnostic). So does a hash that no longer matches, and so does a stale reference replacement. A failed test or a violated invariant is a result, not an exception.
 
 ## Break and repair a rule
 
@@ -99,6 +104,27 @@ claim.status passed → failed
 ```
 
 Accept a bundle only when `status` is `reproduced` and `policy` is `passed`. When you read a file you received, pass its text rather than a parsed object, so a repeated key is still noticed. See [Verification bundles](/docs/projects/bundles).
+
+## Check a bundle against a reference
+
+```js
+import { readFileSync } from "node:fs"
+import { referenceInspect, referenceVerify } from "noesis-local"
+
+const { project, projectHash } = referenceInspect(readFileSync("examples/decision-lab.noesis.json", "utf8"))
+const result = referenceVerify({
+  reference: project,
+  expected: projectHash,
+  bundle: readFileSync("examples/references/sender.noesis-bundle.json", "utf8"),
+})
+console.log(result.status, result.sender.status, result.sender.policy, result.baseline?.status)
+```
+
+```text
+failed reproduced passed failed
+```
+
+Read the top-level `status`. `sender` is the bundle verified on its own, `baseline` compares your reference with the sender's starting point, and `local` compares it with the candidate. `referenceAccept`, `referenceList`, and `referenceExport` use the store in `NOESIS_REFERENCE_HOME`, or `~/.noesis/references`. See [References](/docs/projects/references).
 
 ## Types
 
@@ -178,6 +204,29 @@ export interface BundleVerification {
   pending: string[];
   local: HistoricalReport | ReviewReport | null;
   discrepancies: BundleIssue[];
+}
+```
+
+### References
+
+```ts
+export interface ReferenceDecision {
+  id: number;
+  name: string;
+  hash: string;
+  prior: number;
+  reason: string;
+}
+export interface ReferenceReport {
+  version: 1;
+  status: HistoricalStatus | "inconsistent";
+  referenceHash: string;
+  candidateHash: string;
+  configuration: VerificationBundle["configuration"];
+  reviewHash?: string;
+  sender: BundleVerification;
+  baseline: HistoricalReport | { status: "identical"; projectHash: string } | null;
+  local: HistoricalReport;
 }
 ```
 

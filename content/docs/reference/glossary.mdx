@@ -85,6 +85,14 @@ The planner's suggested action for an attempt, `assess` or `abstain`, with who p
 
 The outcome of an attempt: status, reason, whether the worker started, each check's result, and a finish time. It is written after execution and linked to the attempt by a hash. An attempt without a receipt reads as `unknown`. See [Records](/docs/runtime/records#receipt-fields).
 
+## Reference
+
+A complete project you approved, kept in your local reference store under a name, with a reason and the decision it replaced. Its identity is the project digest. A received bundle can be checked against it. See [References](/docs/projects/references).
+
+## Reference digest
+
+The project digest of a reference. You supply it to accept, export, or verify, so a changed file or store row is refused. Obtain it independently of the sender. See [References](/docs/projects/references).
+
 ## Report
 
 See [Evidence](#evidence).
@@ -92,6 +100,10 @@ See [Evidence](#evidence).
 ## Revision
 
 An opaque label on a report, up to 80 ASCII characters. It names the version of the facts you supplied, appears in history, and is part of the evidence hash. Noesis does not interpret it. See [Reports](/docs/language/reports).
+
+## Reviewer acknowledgement
+
+Your decision to accept a change that keeps every case passing but alters your reference. It is the `reviewHash` of one exact review: your reference, the candidate, the bundle, the engine, the solver version, and the analysis settings. The sender's acknowledgement never counts as yours. See [Read the result](/docs/projects/references#read-the-result).
 
 ## Sandbox
 

@@ -3,7 +3,7 @@ title: Exit codes
 description: What each noesis exit code means and which commands use the assessment mapping.
 ---
 
-Most commands use the five exit codes below. [`bundle`](/docs/cli/bundle#exit-codes) adds 4, 5, and 74. Results go to standard output. Errors go to standard error as one line starting with `Noesis · `, or with a code for `bundle`.
+Most commands use the five exit codes below. [`bundle`](/docs/cli/bundle#exit-codes) adds 4, 5, and 74, and [`reference verify`](/docs/cli/reference#exit-codes) adds 4 and 5. Results go to standard output. Errors go to standard error as one line starting with `Noesis · `, or with a code for `bundle`.
 
 | Exit | Meaning |
 | --- | --- |
@@ -22,6 +22,8 @@ Most commands use the five exit codes below. [`bundle`](/docs/cli/bundle#exit-co
 | `analyze` | 0, 1, 2, 3, 64 | 1 for a violated invariant. 2 for contradictory assumptions or a program that can never pass. See [Analyze](/docs/cli/analyze#exit-codes). |
 | `test`, `review`, `review-history`, `generate`, `explain` | 0, 1, 2, 3, 64 | See [Projects](/docs/cli/projects#exit-codes). |
 | `bundle` | 0, 1, 2, 3, 4, 5, 64, 74 | 4 for an incompatible bundle, 5 for an inconsistent one, 74 for a file that cannot be read or written. See [Bundle](/docs/cli/bundle#exit-codes). |
+| `reference verify` | 0, 1, 2, 3, 4, 5, 64 | 0 when the sender's claims reproduced and the candidate passed your reference. See [Reference](/docs/cli/reference#exit-codes). |
+| `reference inspect`, `accept`, `list`, `export` | 0, 64 | 64 for a digest that does not match or a stale replacement. |
 | `capture`, `accept`, `capture-history`, `example-project` | 0, 64 | 0 when the project was printed. |
 | `check`, `history`, `show`, `compare`, `demo`, `studio`, `help` | 0, 64 | 0 on completion. `show` exits 0 for a failed or denied attempt. `demo` exits 0 although it records a failure and a denial. |
 
@@ -51,6 +53,7 @@ Exit 1 through 3 are outcomes, not crashes. For `run` and `fork`, each one means
 - `--model` combined with `--id`, or a failed request to the local model service.
 - A record that fails verification, a ledger with an unsupported schema, or a storage error.
 - A project or policy file with an unknown field or a repeated key, a name that matches nothing, or a change hash that is out of date.
+- A reference digest that does not match, a stale replacement or acknowledgement, or a name or reason that is not printable.
 - A studio port that is invalid or cannot be bound, or missing workbench assets.
 
 ## Branch on the result
